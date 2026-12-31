@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset
+  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+  xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
+>
+  <url>
+    <loc>https://shakibnaim.github.io/RustPad/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://shakibnaim.github.io/RustPad/og-image.png</image:loc>
+      <image:title>Rustpad — Fast, AI-Free Windows 11 Notepad Alternative</image:title>
+      <image:caption>Graphite Mica dark-mode Windows 11 Notepad alternative built with Rust, Tauri 2, and CodeMirror 6.</image:caption>
+    </image:image>
+  </url>
+</urlset>

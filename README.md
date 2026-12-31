@@ -18,7 +18,7 @@ Powered by **Rust + Tauri 2 + React + TypeScript + CodeMirror 6**.
 
 <br />
 
-**[Download Latest Windows 11 Installer & Portable `.exe`](https://github.com/ShakibNaim/RustPad/releases/latest)**
+**[Download Latest Windows 11 Installer & Portable `.exe`](https://github.com/ShakibNaim/RustPad/releases/latest)** &nbsp;·&nbsp; **[Try Live Web Preview](https://shakibnaim.github.io/RustPad/)**
 
 </div>
 
@@ -149,6 +149,13 @@ To **Authenticode-sign** the `.exe` and installer (never commit certificates or 
    - `WINDOWS_CERTIFICATE` — Base64-encoded `.pfx` certificate
    - `WINDOWS_CERTIFICATE_PASSWORD` — Certificate password
 3. Push a release tag (`git tag v0.1.0 && git push origin v0.1.0`). The workflow builds, optionally signs when those secrets are configured, and uploads the installer to the draft GitHub Release.
+
+### Live Web Preview (GitHub Pages) & Search Metadata
+
+[`.github/workflows/pages.yml`](./.github/workflows/pages.yml) automatically builds and deploys the interactive web preview, social share card (`og-image.png`), `robots.txt`, and `sitemap.xml` to `https://shakibnaim.github.io/RustPad/` on every push to `main`.
+
+- **GitHub Pages:** In **Repository → Settings → Pages**, set **Source** to **GitHub Actions** once.
+- **Google Search Console:** Add `https://shakibnaim.github.io/RustPad/` as a URL prefix property, submit `sitemap.xml`, and click **Request Indexing**.
 
 ---
 
