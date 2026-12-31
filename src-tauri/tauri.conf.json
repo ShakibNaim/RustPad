@@ -29,6 +29,12 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "publisher": "Naibur Shakib",
+    "copyright": "Copyright © 2026 Naibur Shakib",
+    "category": "DeveloperTool",
+    "homepage": "https://github.com/ShakibNaim/RustPad",
+    "shortDescription": "Lightweight dark-mode Windows 11 Notepad alternative",
+    "longDescription": "Rustpad is a fast, bloat-free, 100% AI-free Windows 11 Notepad alternative powered by Rust, Tauri 2, React, and CodeMirror 6 with atomic saves, crash recovery, and 25-language syntax highlighting.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

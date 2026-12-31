@@ -14,6 +14,11 @@ Powered by **Rust + Tauri 2 + React + TypeScript + CodeMirror 6**.
 ![Editor](https://img.shields.io/badge/Editor-CodeMirror%206-191a1e?style=flat-square)
 ![Privacy](https://img.shields.io/badge/Telemetry-Zero-191a1e?style=flat-square&color=7eb282)
 ![AI](https://img.shields.io/badge/AI%20%2F%20Copilot-None-191a1e?style=flat-square&color=d97757)
+[![Latest Release](https://img.shields.io/github/v/release/ShakibNaim/RustPad?style=flat-square&color=d97757&label=Release)](https://github.com/ShakibNaim/RustPad/releases/latest)
+
+<br />
+
+**[Download Latest Windows 11 Installer & Portable `.exe`](https://github.com/ShakibNaim/RustPad/releases/latest)**
 
 </div>
 

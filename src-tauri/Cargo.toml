@@ -2,6 +2,10 @@
 name = "rustpad"
 version = "0.1.0"
 description = "Lightweight, bloat-free, AI-free dark-mode Windows 11 Notepad alternative"
+authors = ["Naibur Shakib"]
+license = "Apache-2.0"
+repository = "https://github.com/ShakibNaim/RustPad"
+homepage = "https://github.com/ShakibNaim/RustPad"
 edition = "2021"
 rust-version = "1.78"
 

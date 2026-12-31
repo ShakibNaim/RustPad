@@ -1,10 +1,21 @@
-name: Build Windows Installer
+name: Build & Publish Windows Release
 
 on:
   push:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      draft:
+        description: 'Save release as draft instead of publishing immediately'
+        type: boolean
+        required: false
+        default: false
+      prerelease:
+        description: 'Mark release as pre-release'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -16,17 +27,44 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Resolve release version & metadata
+        id: meta
+        shell: pwsh
+        run: |
+          $conf = Get-Content "src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json
+          $appVersion = $conf.version
+          if ("${{ github.ref }}" -like "refs/tags/*") {
+            $tag = "${{ github.ref_name }}"
+            $cleanVersion = $tag.TrimStart('v')
+          } else {
+            $cleanVersion = $appVersion
+            $tag = "v$appVersion"
+          }
+          $shortSha = "${{ github.sha }}".Substring(0, 7)
+          "version=$cleanVersion" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "sha=$shortSha" >> $env:GITHUB_OUTPUT
+          Write-Host "Resolved release: Rustpad $tag (version $cleanVersion, commit $shortSha)"
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Setup Rust stable
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
 
-      - name: Install dependencies
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install prebuilt Tauri CLI
+        uses: taiki-e/install-action@cargo-tauri
+
+      - name: Install frontend dependencies
         run: npm install
 
       - name: Run core unit tests
@@ -38,36 +76,149 @@ jobs:
       - name: Run Rust unit tests
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
-      - name: Install Tauri CLI
-        run: cargo install tauri-cli --version "^2.0" --locked
-
-      - name: Build Windows 11 x64 NSIS installer
+      - name: Build Windows 11 x64 release & NSIS installer
         run: cargo tauri build --target x86_64-pc-windows-msvc
 
-      - name: Sign Windows installer (optional when certificate secrets are configured)
-        if: ${{ env.HAS_CERT == 'true' }}
+      - name: Package installer & portable executable
+        id: pkg
+        shell: pwsh
+        run: |
+          $version = "${{ steps.meta.outputs.version }}"
+          $outDir = "release-assets"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+
+          $nsisDir = "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis"
+          $nsisExe = Get-ChildItem -Path $nsisDir -Filter "*-setup.exe" | Select-Object -First 1
+          if (-not $nsisExe) {
+            $nsisExe = Get-ChildItem -Path $nsisDir -Filter "*.exe" | Select-Object -First 1
+          }
+          if (-not $nsisExe) {
+            throw "NSIS installer not found in $nsisDir"
+          }
+          $setupName = "Rustpad_${version}_x64-setup.exe"
+          Copy-Item $nsisExe.FullName (Join-Path $outDir $setupName) -Force
+
+          $portableSrc = "src-tauri/target/x86_64-pc-windows-msvc/release/rustpad.exe"
+          if (-not (Test-Path $portableSrc)) {
+            throw "Portable executable not found at $portableSrc"
+          }
+          $portableName = "Rustpad_${version}_x64-portable.exe"
+          Copy-Item $portableSrc (Join-Path $outDir $portableName) -Force
+
+          "setup_name=$setupName" >> $env:GITHUB_OUTPUT
+          "portable_name=$portableName" >> $env:GITHUB_OUTPUT
+
+      - name: Sign Windows executables (optional when certificate secrets are configured)
+        id: sign
         env:
-          HAS_CERT: ${{ secrets.WINDOWS_CERTIFICATE != '' }}
           WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
           WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         shell: pwsh
         run: |
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE)) {
+            Write-Host "No WINDOWS_CERTIFICATE secret configured — publishing unsigned build."
+            "signed=false" >> $env:GITHUB_OUTPUT
+            exit 0
+          }
           $certPath = Join-Path $env:RUNNER_TEMP "rustpad-cert.pfx"
           try {
             [IO.File]::WriteAllBytes($certPath, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
-            $signtool = Get-ChildItem -Path "C:\Program Files (x86)\Windows Kits\10\bin" -Filter "signtool.exe" -Recurse | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
-            $installers = Get-ChildItem -Path "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis" -Filter "*.exe"
-            foreach ($exe in $installers) {
+            $signtool = Get-ChildItem -Path "C:\Program Files (x86)\Windows Kits\10\bin" -Filter "signtool.exe" -Recurse |
+              Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+            $files = Get-ChildItem -Path "release-assets" -Filter "*.exe"
+            foreach ($exe in $files) {
               & $signtool sign /f $certPath /p $env:WINDOWS_CERTIFICATE_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 $exe.FullName
               if ($LASTEXITCODE -ne 0) { throw "signtool failed for $($exe.Name)" }
             }
+            "signed=true" >> $env:GITHUB_OUTPUT
           } finally {
             if (Test-Path $certPath) { Remove-Item $certPath -Force }
           }
 
-      - name: Upload installer to draft GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Generate SHA-256 checksums & release notes
+        shell: pwsh
+        run: |
+          $version = "${{ steps.meta.outputs.version }}"
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $sha = "${{ steps.meta.outputs.sha }}"
+          $setupName = "${{ steps.pkg.outputs.setup_name }}"
+          $portableName = "${{ steps.pkg.outputs.portable_name }}"
+          $signed = "${{ steps.sign.outputs.signed }}"
+
+          $sumLines = @()
+          foreach ($file in (Get-ChildItem -Path "release-assets" -Filter "*.exe" | Sort-Object Name)) {
+            $hash = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash.ToLower()
+            $sizeMb = [Math]::Round($file.Length / 1MB, 2)
+            $sumLines += "$hash  $($file.Name)"
+            if ($file.Name -eq $setupName) { $setupHash = $hash; $setupSize = "$sizeMb MB" }
+            if ($file.Name -eq $portableName) { $portableHash = $hash; $portableSize = "$sizeMb MB" }
+          }
+          $sumLines | Out-File -FilePath "release-assets/SHA256SUMS.txt" -Encoding ascii
+
+          $signNote = if ($signed -eq "true") {
+            "Authenticode-signed release build."
+          } else {
+            "**Note:** This build is currently unsigned. Windows SmartScreen may show an *Unknown publisher* prompt on first launch — click **More info → Run anyway**, or verify the SHA-256 hash below."
+          }
+
+          $changelogExcerpt = if (Test-Path "CHANGELOG.md") {
+            (Get-Content "CHANGELOG.md" -Raw).Trim()
+          } else {
+            "Initial Windows 11 x64 release of Rustpad."
+          }
+
+          $notes = @"
+          # Rustpad $tag
+
+          Lightweight, bloat-free, 100% AI-free dark-mode **Windows 11** Notepad alternative built with **Rust + Tauri 2 + React + CodeMirror 6**.
+
+          ## Downloads (Windows 11 x64)
+
+          | Asset | Description | Size | SHA-256 |
+          | :--- | :--- | :---: | :--- |
+          | ``$setupName`` | Recommended NSIS installer (current-user install, clean uninstall) | $setupSize | ``$setupHash`` |
+          | ``$portableName`` | Standalone portable executable (no installer needed) | $portableSize | ``$portableHash`` |
+          | ``SHA256SUMS.txt`` | Checksum manifest for integrity verification | — | — |
+
+          $signNote
+
+          ### Verify checksum (PowerShell)
+          ``````powershell
+          Get-FileHash .\$setupName -Algorithm SHA256
+          ``````
+
+          ## System Requirements
+          - **OS:** Windows 11 x64 (uses built-in WebView2 Runtime — no Chromium bundled)
+          - **Build:** Commit ``$sha`` · Version ``$version``
+          - **Privacy:** 100% offline · Zero AI · Zero telemetry · Zero outbound network requests
+
+          ---
+
+          $changelogExcerpt
+
+          ---
+          Created by **Naibur Shakib**.
+          "@
+
+          $notes | Out-File -FilePath "release-notes.md" -Encoding utf8
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rustpad-${{ steps.meta.outputs.tag }}-windows-x64
+          path: release-assets/*
+          retention-days: 30
+
+      - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          draft: true
-          files: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Rustpad ${{ steps.meta.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          body_path: release-notes.md
+          draft: ${{ inputs.draft == true }}
+          prerelease: ${{ inputs.prerelease == true }}
+          make_latest: ${{ inputs.prerelease != true && inputs.draft != true && 'true' || 'false' }}
+          files: |
+            release-assets/*.exe
+            release-assets/SHA256SUMS.txt
