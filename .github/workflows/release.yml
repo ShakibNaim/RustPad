@@ -61,9 +61,6 @@ jobs:
         with:
           workspaces: src-tauri
 
-      - name: Install prebuilt Tauri CLI
-        uses: taiki-e/install-action@cargo-tauri
-
       - name: Install frontend dependencies
         run: npm install
 
@@ -77,7 +74,7 @@ jobs:
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
       - name: Build Windows 11 x64 release & NSIS installer
-        run: cargo tauri build --target x86_64-pc-windows-msvc
+        run: npx --yes @tauri-apps/cli@2 build --target x86_64-pc-windows-msvc
 
       - name: Package installer & portable executable
         id: pkg
