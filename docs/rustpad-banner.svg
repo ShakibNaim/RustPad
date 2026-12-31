@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-label="Rustpad — lightweight dark-mode Windows 11 Notepad alternative">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#141518"/>
+      <stop offset="100%" stop-color="#1b1d22"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#d97757" stop-opacity="0.18"/>
+      <stop offset="60%" stop-color="#d97757" stop-opacity="0.03"/>
+      <stop offset="100%" stop-color="#d97757" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="420" rx="18" fill="url(#bg)"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="418.5" rx="17.25" fill="none" stroke="#2d3037" stroke-width="1.5"/>
+  <rect width="700" height="420" rx="18" fill="url(#glow)"/>
+
+  <!-- Left brand column -->
+  <g transform="translate(72, 118)">
+    <text x="0" y="54" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="76" font-weight="700" letter-spacing="-2.5">
+      <tspan fill="#d97757">Rust</tspan><tspan fill="#f0f0f2">pad</tspan>
+    </text>
+    <text x="2" y="96" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="22" font-weight="500" fill="#d0d2d7">
+      Fast, bloat-free Windows 11 Notepad alternative.
+    </text>
+    <text x="2" y="130" font-family="Plus Jakarta Sans, Segoe UI, system-ui, sans-serif" font-size="16" fill="#92959d">
+      Zero AI  ·  Zero telemetry  ·  Dark mode only  ·  Atomic saves
+    </text>
+
+    <!-- Minimal inline metadata strip -->
+    <g transform="translate(2, 174)" font-family="JetBrains Mono, Cascadia Code, Consolas, monospace" font-size="13" fill="#c7c9ce">
+      <rect x="0" y="0" width="96" height="30" rx="6" fill="#202124" stroke="#32343a"/>
+      <text x="48" y="20" text-anchor="middle" fill="#d97757">Tauri 2</text>
+
+      <rect x="108" y="0" width="76" height="30" rx="6" fill="#202124" stroke="#32343a"/>
+      <text x="146" y="20" text-anchor="middle">Rust</text>
+
+      <rect x="196" y="0" width="122" height="30" rx="6" fill="#202124" stroke="#32343a"/>
+      <text x="257" y="20" text-anchor="middle">CodeMirror 6</text>
+
+      <rect x="330" y="0" width="112" height="30" rx="6" fill="#202124" stroke="#32343a"/>
+      <text x="386" y="20" text-anchor="middle">Windows 11</text>
+    </g>
+  </g>
+
+  <!-- Right stylized editor window mockup -->
+  <g transform="translate(572, 54)">
+    <rect width="560" height="312" rx="10" fill="#191a1e" stroke="#32343a" stroke-width="1.2"/>
+    <!-- Tab strip -->
+    <rect width="560" height="38" rx="10" fill="#141518"/>
+    <rect y="28" width="560" height="10" fill="#141518"/>
+    <line x1="0" y1="38" x2="560" y2="38" stroke="#292b31"/>
+
+    <!-- Active tab -->
+    <rect x="14" y="6" width="132" height="32" rx="6" fill="#202124" stroke="#32343a"/>
+    <rect x="14" y="6" width="132" height="2.5" rx="1" fill="#d97757"/>
+    <rect x="15" y="34" width="130" height="5" fill="#202124"/>
+    <text x="28" y="26" font-family="Plus Jakarta Sans, Segoe UI, sans-serif" font-size="12" font-weight="500" fill="#f0f0f2">main.rs</text>
+    <circle cx="131" cy="22" r="3" fill="#d97757"/>
+
+    <!-- Inactive tabs -->
+    <text x="166" y="26" font-family="Plus Jakarta Sans, Segoe UI, sans-serif" font-size="12" fill="#92959d">notes.md</text>
+    <text x="246" y="26" font-family="Plus Jakarta Sans, Segoe UI, sans-serif" font-size="12" fill="#92959d">Untitled.txt</text>
+    <text x="336" y="26" font-family="Plus Jakarta Sans, Segoe UI, sans-serif" font-size="15" fill="#92959d">+</text>
+
+    <!-- Menu bar -->
+    <rect y="39" width="560" height="28" fill="#202124"/>
+    <line x1="0" y1="67" x2="560" y2="67" stroke="#2b2d33"/>
+    <g font-family="Plus Jakarta Sans, Segoe UI, sans-serif" font-size="11.5" fill="#c9cbd0">
+      <text x="18" y="57">File</text>
+      <text x="58" y="57">Edit</text>
+      <text x="98" y="57">View</text>
+    </g>
+
+    <!-- Gutter -->
+    <rect x="1" y="68" width="46" height="218" fill="#16171a"/>
+    <line x1="47" y1="68" x2="47" y2="286" stroke="#26282e"/>
+    <g font-family="JetBrains Mono, Consolas, monospace" font-size="12" fill="#63666f" text-anchor="end">
+      <text x="36" y="96">1</text>
+      <text x="36" y="120">2</text>
+      <text x="36" y="144">3</text>
+      <text x="36" y="168">4</text>
+      <text x="36" y="192">5</text>
+      <text x="36" y="216">6</text>
+      <text x="36" y="240">7</text>
+      <text x="36" y="264">8</text>
+    </g>
+
+    <!-- Code lines -->
+    <g font-family="JetBrains Mono, Consolas, monospace" font-size="12">
+      <text x="64" y="96"><tspan fill="#e0896b">pub fn</tspan><tspan fill="#e4e5e8"> </tspan><tspan fill="#b9cde2">save_file_atomic</tspan><tspan fill="#9b9da3">(target: &amp;</tspan><tspan fill="#97b7d5">Path</tspan><tspan fill="#9b9da3">) -&gt; </tspan><tspan fill="#97b7d5">Result</tspan><tspan fill="#9b9da3">&lt;()&gt; {</tspan></text>
+      <text x="64" y="120"><tspan fill="#71757f" font-style="italic">    // Write to exclusive temp file + fsync</tspan></text>
+      <text x="64" y="144"><tspan fill="#e0896b">    let mut</tspan><tspan fill="#e4e5e8"> tmp = </tspan><tspan fill="#97b7d5">OpenOptions</tspan><tspan fill="#9b9da3">::</tspan><tspan fill="#b9cde2">new</tspan><tspan fill="#9b9da3">()</tspan></text>
+      <text x="64" y="168"><tspan fill="#9b9da3">        .</tspan><tspan fill="#b9cde2">write</tspan><tspan fill="#9b9da3">(</tspan><tspan fill="#d7a97e">true</tspan><tspan fill="#9b9da3">).</tspan><tspan fill="#b9cde2">create_new</tspan><tspan fill="#9b9da3">(</tspan><tspan fill="#d7a97e">true</tspan><tspan fill="#9b9da3">)</tspan></text>
+      <text x="64" y="192"><tspan fill="#9b9da3">        .</tspan><tspan fill="#b9cde2">open</tspan><tspan fill="#9b9da3">(&amp;tmp_path)?;</tspan></text>
+      <text x="64" y="216"><tspan fill="#e4e5e8">    tmp.</tspan><tspan fill="#b9cde2">write_all</tspan><tspan fill="#9b9da3">(bytes)?;</tspan></text>
+      <text x="64" y="240"><tspan fill="#e4e5e8">    tmp.</tspan><tspan fill="#b9cde2">sync_all</tspan><tspan fill="#9b9da3">()?;</tspan></text>
+      <text x="64" y="264"><tspan fill="#e0896b">    Ok</tspan><tspan fill="#9b9da3">(())</tspan></text>
+    </g>
+
+    <!-- Status bar -->
+    <rect y="286" width="560" height="26" rx="10" fill="#202124"/>
+    <rect y="286" width="560" height="10" fill="#202124"/>
+    <line x1="0" y1="286" x2="560" y2="286" stroke="#2b2d33"/>
+    <g font-family="Plus Jakarta Sans, Segoe UI, sans-serif" font-size="11" fill="#a7a9b0">
+      <text x="16" y="303">Ln 7, Col 20</text>
+      <text x="108" y="303">248 chars</text>
+      <text x="366" y="303">100%</text>
+      <text x="414" y="303">LF</text>
+      <text x="448" y="303">UTF-8</text>
+      <text x="504" y="303" fill="#d97757">Rust</text>
+    </g>
+  </g>
+</svg>
