@@ -229,7 +229,8 @@ mod win_impl {
         match serde_json::from_str::<LedgerDocument>(&raw) {
             Ok(doc) => {
                 let valid = doc.is_valid_schema();
-                (Some(doc), in_progress || doc.in_progress, valid)
+                let busy = in_progress || doc.in_progress;
+                (Some(doc), busy, valid)
             }
             Err(_) => (None, in_progress, false),
         }
@@ -309,7 +310,7 @@ mod win_impl {
             .map_err(|e| format!("Failed to open {key_path}: {e}"))?;
         let val = RegValue {
             vtype: RegType::REG_NONE,
-            bytes: Vec::new(),
+            bytes: Vec::new().into(),
         };
         k.set_raw_value(value_name, &val)
             .map_err(|e| format!("Failed to set {key_path}\\{value_name}: {e}"))?;
