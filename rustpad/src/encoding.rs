@@ -22,15 +22,6 @@ impl EncodingId {
             EncodingId::Ansi => "ANSI (Windows-1252)",
         }
     }
-
-    pub fn next(self) -> Self {
-        match self {
-            EncodingId::Utf8 => EncodingId::Utf8Bom,
-            EncodingId::Utf8Bom => EncodingId::Utf16Le,
-            EncodingId::Utf16Le => EncodingId::Ansi,
-            EncodingId::Ansi => EncodingId::Utf8,
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -44,27 +35,11 @@ pub enum LineEnding {
 }
 
 impl LineEnding {
-    pub fn label(self) -> &'static str {
-        match self {
-            LineEnding::Crlf => "Windows (CRLF)",
-            LineEnding::Lf => "Unix (LF)",
-            LineEnding::Cr => "Classic Mac (CR)",
-        }
-    }
-
     pub fn short(self) -> &'static str {
         match self {
             LineEnding::Crlf => "CRLF",
             LineEnding::Lf => "LF",
             LineEnding::Cr => "CR",
-        }
-    }
-
-    pub fn next(self) -> Self {
-        match self {
-            LineEnding::Crlf => LineEnding::Lf,
-            LineEnding::Lf => LineEnding::Cr,
-            LineEnding::Cr => LineEnding::Crlf,
         }
     }
 }
@@ -226,5 +201,18 @@ mod tests {
         let decoded = decode_bytes(raw);
         assert_eq!(decoded.encoding, EncodingId::Ansi);
         assert!(decoded.ambiguous);
+    }
+
+    #[test]
+    fn detects_mixed_line_endings_and_encodes_cr() {
+        let (eol, mixed) = detect_line_ending("a\r\nb\nc\r\nd");
+        assert_eq!(eol, LineEnding::Crlf);
+        assert!(mixed);
+
+        let encoded = encode_text("one\ntwo", EncodingId::Utf8, LineEnding::Cr);
+        let decoded = decode_bytes(&encoded);
+        assert_eq!(decoded.line_ending, LineEnding::Cr);
+        assert!(!decoded.mixed_line_endings);
+        assert_eq!(decoded.text_lf, "one\ntwo");
     }
 }

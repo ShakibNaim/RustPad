@@ -71,11 +71,6 @@ pub fn find_language_by_id(id: &str) -> &'static LanguageSpec {
         .unwrap_or(&LANGUAGES[0])
 }
 
-pub fn next_language(current_id: &str) -> &'static LanguageSpec {
-    let idx = LANGUAGES.iter().position(|s| s.id == current_id).unwrap_or(0);
-    &LANGUAGES[(idx + 1) % LANGUAGES.len()]
-}
-
 pub fn resolve_syntect<'a>(ps: &'a SyntaxSet, spec: &LanguageSpec) -> &'a SyntaxReference {
     if spec.id == "plain_text" || spec.id == "log" {
         return ps.find_syntax_plain_text();

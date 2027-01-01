@@ -9,7 +9,8 @@
 - **Persistent Preferences & Recovery Controls (`rustpad/src/session.rs`)** — backward-compatible preference schema storing font family/size, line height, word wrap, line-numbers policy, tab size, indentation mode, status bar & Markdown toolbar visibility, startup behavior, default encoding/EOL, recovery toggle, and recent files.
 
 ### Fixed
-- **NSIS Installer Encoding & Stale Release Assets** — replaced non-ASCII installer symbols with clean ASCII (`-` / `|`) and passed `/INPUTCHARSET UTF8` to `makensis.exe` to prevent mojibake; added automatic stale-asset cleanup in `.github/workflows/release.yml` so GitHub Releases only contain the latest `Rustpad_0.2.2_x64-setup.exe`, `Rustpad_0.2.2_x64-portable.exe`, and `SHA256SUMS.txt`.
+- **NSIS Installer Encoding & Stale Release Assets** — replaced non-ASCII installer symbols with clean ASCII (`-` / `|`) and passed `/INPUTCHARSET UTF8` to `makensis.exe` to prevent mojibake; isolated branch pushes to `v<version>-pre.<short-sha>` pre-releases so stable `Latest` releases are never modified or stripped of assets.
+- **Trust, Security & Build Hygiene** — migrated native icons and NSIS bitmaps into `rustpad/assets/`, removed legacy `src-tauri/`, clearly labeled the browser preview as an interactive demo, added `cargo audit` gating with expiring advisory exceptions (`rustpad/audit-exceptions.toml`) and a weekly schedule, removed `.pfx` certificate secrets in favor of transparent unsigned builds with SHA-256 verification (planned SignPath reapplication), added save/reopen, session recovery, and `.txt` registry restoration tests (plus a Windows silent install/uninstall CI smoke test), cleaned dead-code/unused warnings across `rustpad/src/`, and added optional Slint renderer Cargo features (`renderer-software`, `renderer-femtovg`) benchmarked on Windows CI.
 
 ---
 

@@ -14,26 +14,110 @@ on:
         required: false
         default: false
       prerelease:
-        description: 'Mark release as pre-release'
+        description: 'Mark release as pre-release (recommended for manual runs)'
         type: boolean
         required: false
-        default: false
+        default: true
 
 permissions:
   contents: write
 
 concurrency:
-  group: windows-release
+  group: windows-release-${{ github.ref }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
+  cargo-audit:
+    name: Dependency Security Audit (cargo audit)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Validate exception policy
+        id: policy
+        run: node scripts/validate-audit-exceptions.mjs rustpad/audit-exceptions.toml "$GITHUB_OUTPUT"
+
+      - name: Ensure Cargo.lock exists
+        run: |
+          if [ ! -f rustpad/Cargo.lock ]; then
+            cargo generate-lockfile --manifest-path rustpad/Cargo.toml
+          fi
+
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+
+      - name: Run cargo audit (fail on vulnerabilities, warn on other advisories)
+        env:
+          IGNORE_ARGS: ${{ steps.policy.outputs.ignore_args }}
+        run: |
+          set +e
+          # shellcheck disable=SC2086
+          cargo audit --file rustpad/Cargo.lock --json $IGNORE_ARGS > /tmp/cargo-audit.json 2> /tmp/cargo-audit.stderr
+          AUDIT_EXIT=$?
+          set -e
+
+          node -e '
+            const fs = require("fs");
+            const auditExit = Number(process.argv[1]);
+            const raw = fs.existsSync("/tmp/cargo-audit.json") ? fs.readFileSync("/tmp/cargo-audit.json", "utf8").trim() : "";
+            const stderr = fs.existsSync("/tmp/cargo-audit.stderr") ? fs.readFileSync("/tmp/cargo-audit.stderr", "utf8").trim() : "";
+            if (!raw) {
+              console.error("cargo audit produced no JSON output (exit " + auditExit + "):", stderr);
+              process.exit(1);
+            }
+            const report = JSON.parse(raw);
+            const vulns = (report.vulnerabilities && Array.isArray(report.vulnerabilities.list))
+              ? report.vulnerabilities.list
+              : [];
+            const warningGroups = report.warnings || {};
+            let warningCount = 0;
+
+            for (const [kind, items] of Object.entries(warningGroups)) {
+              if (!Array.isArray(items) || items.length === 0) continue;
+              warningCount += items.length;
+              for (const item of items) {
+                const pkg = item.package ? `${item.package.name} ${item.package.version}` : "unknown";
+                const adv = item.advisory ? `${item.advisory.id}: ${item.advisory.title}` : (item.kind || kind);
+                console.log(`::warning title=cargo-audit (${kind})::${pkg} — ${adv}`);
+              }
+            }
+
+            if (vulns.length > 0) {
+              for (const v of vulns) {
+                const id = v.advisory?.id || "UNKNOWN";
+                const title = v.advisory?.title || "Vulnerability";
+                const pkg = v.package ? `${v.package.name} ${v.package.version}` : "unknown";
+                console.log(`::error title=cargo-audit vulnerability (${id})::${pkg} — ${title}`);
+              }
+              process.exit(1);
+            }
+            if (auditExit !== 0) {
+              console.error(`cargo audit exited with code ${auditExit}: ${stderr}`);
+              process.exit(auditExit);
+            }
+            console.log(`PASS: Release security audit passed with 0 vulnerabilities (${warningCount} warning(s)).`);
+          ' "$AUDIT_EXIT"
+
   build-windows:
+    name: Build & Publish Windows x64 Release
+    needs: [cargo-audit]
     runs-on: windows-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Resolve release version & metadata
+      - name: Resolve release channel, tag & version metadata
         id: meta
         shell: pwsh
         run: |
@@ -43,18 +127,47 @@ jobs:
           } else {
             throw "Could not parse version from rustpad/Cargo.toml"
           }
+          $shortSha = "${{ github.sha }}".Substring(0, 7)
+
           if ("${{ github.ref }}" -like "refs/tags/*") {
+            # Explicit v* tag push
             $tag = "${{ github.ref_name }}"
             $cleanVersion = $tag.TrimStart('v')
+            $isPre = ($tag -match '-(pre|alpha|beta|rc)')
+            $makeLatest = (-not $isPre)
+            $channel = if ($isPre) { "prerelease-tag" } else { "stable-tag" }
+          } elseif ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $isPre = ("${{ inputs.prerelease }}" -eq "true")
+            $isDraft = ("${{ inputs.draft }}" -eq "true")
+            if ($isPre) {
+              $cleanVersion = "$appVersion-pre.$shortSha"
+              $tag = "v$cleanVersion"
+              $makeLatest = $false
+              $channel = "manual-prerelease"
+            } else {
+              $cleanVersion = $appVersion
+              $tag = "v$appVersion"
+              $makeLatest = (-not $isDraft)
+              $channel = "manual-stable"
+            }
           } else {
-            $cleanVersion = $appVersion
-            $tag = "v$appVersion"
+            # Branch push to main ALWAYS publishes an isolated pre-release tag
+            # and never modifies or deletes assets on a stable Latest release.
+            $cleanVersion = "$appVersion-pre.$shortSha"
+            $tag = "v$cleanVersion"
+            $isPre = $true
+            $makeLatest = $false
+            $channel = "branch-prerelease"
           }
-          $shortSha = "${{ github.sha }}".Substring(0, 7)
+
           "version=$cleanVersion" >> $env:GITHUB_OUTPUT
+          "app_version=$appVersion" >> $env:GITHUB_OUTPUT
           "tag=$tag" >> $env:GITHUB_OUTPUT
           "sha=$shortSha" >> $env:GITHUB_OUTPUT
-          Write-Host "Resolved release: Rustpad $tag (version $cleanVersion, commit $shortSha)"
+          "prerelease=$($isPre.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          "make_latest=$($makeLatest.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          "channel=$channel" >> $env:GITHUB_OUTPUT
+          Write-Host "Resolved release: tag=$tag | version=$cleanVersion | channel=$channel | prerelease=$isPre | make_latest=$makeLatest"
 
       - name: Setup Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -103,32 +216,24 @@ jobs:
           "setup_name=$setupName" >> $env:GITHUB_OUTPUT
           "portable_name=$portableName" >> $env:GITHUB_OUTPUT
 
-      - name: Sign Windows executables (optional when certificate secrets are configured)
+      - name: Code signing status (unsigned; optional SignPath hook)
         id: sign
-        env:
-          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
-          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         shell: pwsh
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE)) {
-            Write-Host "No WINDOWS_CERTIFICATE secret configured — publishing unsigned builds."
-            "signed=false" >> $env:GITHUB_OUTPUT
-            exit 0
-          }
-          $certPath = Join-Path $env:RUNNER_TEMP "rustpad-cert.pfx"
-          try {
-            [IO.File]::WriteAllBytes($certPath, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
-            $signtool = Get-ChildItem -Path "C:\Program Files (x86)\Windows Kits\10\bin" -Filter "signtool.exe" -Recurse |
-              Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
-            $files = Get-ChildItem -Path "release-assets" -Filter "*.exe"
-            foreach ($exe in $files) {
-              & $signtool sign /f $certPath /p $env:WINDOWS_CERTIFICATE_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 $exe.FullName
-              if ($LASTEXITCODE -ne 0) { throw "signtool failed for $($exe.Name)" }
-            }
-            "signed=true" >> $env:GITHUB_OUTPUT
-          } finally {
-            if (Test-Path $certPath) { Remove-Item $certPath -Force }
-          }
+          # Rustpad intentionally ships unsigned until accepted into SignPath Foundation.
+          # Self-signed certificates and .pfx secrets are NOT used for public releases.
+          #
+          # Once approved by SignPath, replace this step with:
+          #   uses: SignPath/github-action-submit-signing-request@v1
+          #   with:
+          #     api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
+          #     organization-id: '<org-id>'
+          #     project-slug: 'rustpad'
+          #     signing-policy-slug: 'release-signing'
+          #     github-artifact-id: '<artifact-id>'
+          #     wait-for-completion: true
+          Write-Host "Shipping unsigned build with SHA-256 verification manifest (SignPath application planned)."
+          "signed=false" >> $env:GITHUB_OUTPUT
 
       - name: Generate SHA-256 checksums & release notes
         shell: pwsh
@@ -136,9 +241,9 @@ jobs:
           $version = "${{ steps.meta.outputs.version }}"
           $tag = "${{ steps.meta.outputs.tag }}"
           $sha = "${{ steps.meta.outputs.sha }}"
+          $isPre = "${{ steps.meta.outputs.prerelease }}"
           $setupName = "${{ steps.pkg.outputs.setup_name }}"
           $portableName = "${{ steps.pkg.outputs.portable_name }}"
-          $signed = "${{ steps.sign.outputs.signed }}"
 
           $sumLines = @()
           foreach ($file in (Get-ChildItem -Path "release-assets" -Filter "*.exe" | Sort-Object Name)) {
@@ -150,10 +255,10 @@ jobs:
           }
           $sumLines | Out-File -FilePath "release-assets/SHA256SUMS.txt" -Encoding ascii
 
-          $signNote = if ($signed -eq "true") {
-            "Both executables are Authenticode-signed."
+          $channelNote = if ($isPre -eq "true") {
+            "> **Pre-release build:** Published from commit ``$sha`` for early testing. Stable users should stay on the **Latest** tagged release."
           } else {
-            "**Note:** These builds are currently unsigned. Windows SmartScreen may show an *Unknown publisher* prompt on first launch — click **More info → Run anyway**, or verify either SHA-256 hash below."
+            "> **Stable release:** Tagged ``$tag`` (commit ``$sha``) and gated by ``cargo audit`` plus Windows CI checks."
           }
 
           $changelogExcerpt = if (Test-Path "CHANGELOG.md") {
@@ -165,6 +270,10 @@ jobs:
           $notes = @"
           # Rustpad $tag
 
+          $channelNote
+
+          > **Unsigned executables:** Windows executables are currently **unsigned** (no ``.pfx`` or self-signed certificates are used). Windows SmartScreen may display an *Unknown publisher* prompt on first launch — verify the SHA-256 checksums below before clicking **More info → Run anyway**. We plan to reapply to **SignPath** once the project is more established.
+
           Fast, bloat-free, 100% AI-free dark-mode **Windows 11** Notepad alternative built in **Rust + Slint Fluent Dark + ropey + syntect + pulldown-cmark**.
 
           ## Downloads (Windows 11 x64)
@@ -175,12 +284,11 @@ jobs:
           | ``$portableName`` | Portable | Standalone executable (no installer needed, embedded icon, optional portable registration in Settings) | $portableSize | ``$portableHash`` |
           | ``SHA256SUMS.txt`` | Checksums | SHA-256 verification manifest for both executables | — | — |
 
-          $signNote
-
-          ### Verify checksums (PowerShell)
+          ### Verify SHA-256 checksums (PowerShell)
           ``````powershell
           Get-FileHash .\$setupName -Algorithm SHA256
           Get-FileHash .\$portableName -Algorithm SHA256
+          Get-Content .\SHA256SUMS.txt
           ``````
 
           ## System Requirements & Privacy
@@ -205,32 +313,42 @@ jobs:
           path: release-assets/*
           retention-days: 30
 
-      - name: Remove stale assets from existing release
+      - name: Remove stale assets on this exact release tag only
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: pwsh
         run: |
           $tag = "${{ steps.meta.outputs.tag }}"
+          $channel = "${{ steps.meta.outputs.channel }}"
           $repo = "${{ github.repository }}"
+
+          # Safety guard: branch pushes must never touch a non-prerelease tag.
+          if ($channel -eq "branch-prerelease" -and $tag -notmatch '-pre\.') {
+            throw "Refusing stale asset cleanup: branch-prerelease tag '$tag' is missing '-pre.' suffix."
+          }
+
           $keep = @(
             "${{ steps.pkg.outputs.setup_name }}",
             "${{ steps.pkg.outputs.portable_name }}",
             "SHA256SUMS.txt"
           )
-          $raw = gh release view $tag --repo $repo --json assets 2>$null
+          $raw = gh release view $tag --repo $repo --json assets,isPrerelease 2>$null
           if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($raw)) {
             Write-Host "No existing release found for $tag — skipping stale asset cleanup."
             exit 0
           }
-          $assets = ($raw | ConvertFrom-Json).assets
-          foreach ($asset in $assets) {
+          $parsed = $raw | ConvertFrom-Json
+          if ($channel -eq "branch-prerelease" -and -not $parsed.isPrerelease) {
+            throw "Refusing stale asset cleanup: existing release '$tag' is NOT a pre-release."
+          }
+          foreach ($asset in $parsed.assets) {
             if ($keep -notcontains $asset.name) {
-              Write-Host "Deleting stale asset: $($asset.name)"
+              Write-Host "Deleting stale asset on $tag: $($asset.name)"
               gh release delete-asset $tag $asset.name --repo $repo --yes
             }
           }
 
-      - name: Publish Latest GitHub Release
+      - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
@@ -238,8 +356,8 @@ jobs:
           target_commitish: ${{ github.sha }}
           body_path: release-notes.md
           draft: ${{ inputs.draft == true }}
-          prerelease: ${{ inputs.prerelease == true }}
-          make_latest: ${{ inputs.prerelease != true && inputs.draft != true && 'true' || 'false' }}
+          prerelease: ${{ steps.meta.outputs.prerelease == 'true' }}
+          make_latest: ${{ steps.meta.outputs.make_latest == 'true' && inputs.draft != true && 'true' || 'false' }}
           files: |
             release-assets/*.exe
             release-assets/SHA256SUMS.txt

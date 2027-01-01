@@ -6,7 +6,7 @@ fn main() {
 
     #[cfg(windows)]
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
-        let icon_path = "../src-tauri/icons/icon.ico";
+        let icon_path = "assets/icon.ico";
         println!("cargo:rerun-if-changed={icon_path}");
 
         let mut res = winresource::WindowsResource::new();

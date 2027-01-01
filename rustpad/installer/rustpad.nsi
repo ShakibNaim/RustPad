@@ -39,13 +39,13 @@ ShowUnInstDetails show
 
 BrandingText "Rustpad v${VERSION} | Naibur Shakib"
 
-!define MUI_ICON "..\..\src-tauri\icons\icon.ico"
-!define MUI_UNICON "..\..\src-tauri\icons\icon.ico"
+!define MUI_ICON "..\assets\icon.ico"
+!define MUI_UNICON "..\assets\icon.ico"
 !define MUI_HEADERIMAGE
-!define MUI_HEADERIMAGE_BITMAP "..\..\src-tauri\nsis\header.bmp"
+!define MUI_HEADERIMAGE_BITMAP "..\assets\nsis\header.bmp"
 !define MUI_HEADERIMAGE_RIGHT
-!define MUI_WELCOMEFINISHPAGE_BITMAP "..\..\src-tauri\nsis\sidebar.bmp"
-!define MUI_UNWELCOMEFINISHPAGE_BITMAP "..\..\src-tauri\nsis\sidebar.bmp"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "..\assets\nsis\sidebar.bmp"
+!define MUI_UNWELCOMEFINISHPAGE_BITMAP "..\assets\nsis\sidebar.bmp"
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN "$INSTDIR\rustpad.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Launch Rustpad"

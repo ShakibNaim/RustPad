@@ -42,3 +42,14 @@ Record real Task Manager measurements comparing **Rustpad v0.2.0** against **Rus
 | Total Working Set RAM — 5 Code/MD Tabs (MB) | `TBD` | `TBD` |
 | Cold Launch to Ready Cursor (ms) | `TBD` | `TBD` |
 | Portable Executable Size (MB) | `TBD` | `TBD` |
+
+## Slint Renderer Comparison (Windows CI)
+
+Measured automatically by `.github/workflows/ci.yml` using optional Cargo features (`--no-default-features --features renderer-software` and `--features renderer-femtovg`) vs the current default dual-renderer build. Default release builds keep both renderers until real Windows measurements are recorded and reviewed.
+
+| Variant | Cargo Flags | EXE Size (MB) | Idle RAM @ 3s (MB) | Startup Check |
+| --- | --- | :---: | :---: | :---: |
+| Dual (default) | *(default: `renderer-software` + `renderer-femtovg`)* | `TBD` | `TBD` | `TBD` |
+| Software-only | `--no-default-features --features renderer-software` | `TBD` | `TBD` | `TBD` |
+| FemtoVG-only | `--no-default-features --features renderer-femtovg` | `TBD` | `TBD` | `TBD` |
+

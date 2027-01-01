@@ -130,7 +130,7 @@ export function SettingsView({
             </div>
           </div>
           <span className="text-[11px] text-[#8e9198]">
-            {runtime === 'tauri' ? 'Desktop (Tauri 2 + Rust)' : 'Browser Preview Adapter'}
+            {runtime === 'tauri' ? 'Desktop Adapter' : 'Web Demo (may differ from native app)'}
           </span>
         </div>
 
@@ -488,7 +488,7 @@ export function SettingsView({
           />
           <Row
             label="Created by"
-            description="Primary desktop app built in pure Rust (Slint, ropey, syntect). Web preview powered by React and CodeMirror 6."
+            description="Native Windows app built in pure Rust (Slint, ropey, syntect). This interactive browser demo (React + CodeMirror 6) may differ from the native app."
             control={<span className="text-xs font-medium text-[#f0f0f2]">Naibur Shakib</span>}
           />
           <Row

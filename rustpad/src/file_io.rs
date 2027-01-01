@@ -44,18 +44,23 @@ pub fn format_io_error(path: &Path, err: &io::Error) -> String {
     }
 }
 
+fn check_size_limit(len: u64, context: &str) -> Result<(), String> {
+    if len > MAX_DISK_FILE_BYTES {
+        let mb = (len as f64) / (1024.0 * 1024.0);
+        return Err(format!(
+            "{context} is {mb:.1} MB, exceeding Rustpad's 50 MB limit."
+        ));
+    }
+    Ok(())
+}
+
 pub fn read_file_bounded(path: &Path) -> Result<(Vec<u8>, u64, bool, PathBuf), String> {
     let canonical = fs::canonicalize(path).map_err(|e| format_io_error(path, &e))?;
     let meta = fs::metadata(&canonical).map_err(|e| format_io_error(&canonical, &e))?;
     if !meta.is_file() {
         return Err(format!("Not a regular file: {}", canonical.display()));
     }
-    if meta.len() > MAX_DISK_FILE_BYTES {
-        let mb = (meta.len() as f64) / (1024.0 * 1024.0);
-        return Err(format!(
-            "File is {mb:.1} MB on disk, exceeding Rustpad's 50 MB on-disk limit."
-        ));
-    }
+    check_size_limit(meta.len(), "File on disk")?;
     let bytes = fs::read(&canonical).map_err(|e| format_io_error(&canonical, &e))?;
     let read_only = meta.permissions().readonly();
     Ok((bytes, file_mtime_ms(&meta), read_only, canonical))
@@ -63,9 +68,7 @@ pub fn read_file_bounded(path: &Path) -> Result<(Vec<u8>, u64, bool, PathBuf), S
 
 /// Exclusive atomic write: temp file with PID+nonce -> sync_all -> .rustpad.bak swap -> rollback on failure.
 pub fn save_file_atomic(target: &Path, bytes: &[u8]) -> Result<(u64, usize), String> {
-    if (bytes.len() as u64) > MAX_DISK_FILE_BYTES {
-        return Err("Save aborted: payload exceeds 50 MB safety limit.".to_string());
-    }
+    check_size_limit(bytes.len() as u64, "Save aborted: payload")?;
     let dir = target
         .parent()
         .ok_or_else(|| "Invalid path: missing parent directory".to_string())?;
@@ -122,4 +125,108 @@ pub fn save_file_atomic(target: &Path, bytes: &[u8]) -> Result<(u64, usize), Str
 
     let meta = fs::metadata(target).map_err(|e| format_io_error(target, &e))?;
     Ok((file_mtime_ms(&meta), bytes.len()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::encoding::{decode_bytes, encode_text, EncodingId, LineEnding};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static TEST_COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+    fn unique_temp_dir(label: &str) -> PathBuf {
+        let id = TEST_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let dir = std::env::temp_dir().join(format!(
+            "rustpad_fileio_test_{label}_{}_{}_{}",
+            std::process::id(),
+            nonce,
+            id
+        ));
+        fs::create_dir_all(&dir).expect("create temp test dir");
+        dir
+    }
+
+    #[test]
+    fn save_and_reopen_roundtrip_leaves_no_temp_artifacts() {
+        let dir = unique_temp_dir("roundtrip");
+        let file_path = dir.join("note.txt");
+
+        let initial = encode_text("Hello\nRustpad 🦀", EncodingId::Utf8Bom, LineEnding::Crlf);
+        let (_, written) = save_file_atomic(&file_path, &initial).expect("initial save");
+        assert_eq!(written, initial.len());
+
+        let (read_back, _mtime, read_only, _canon) =
+            read_file_bounded(&file_path).expect("reopen initial");
+        assert!(!read_only);
+        assert_eq!(read_back, initial);
+
+        let decoded = decode_bytes(&read_back);
+        assert_eq!(decoded.encoding, EncodingId::Utf8Bom);
+        assert_eq!(decoded.line_ending, LineEnding::Crlf);
+        assert_eq!(decoded.text_lf, "Hello\nRustpad 🦀");
+
+        let updated = encode_text("Updated content\nLine 2", EncodingId::Utf8, LineEnding::Lf);
+        save_file_atomic(&file_path, &updated).expect("overwrite save");
+
+        let (read_back_2, _, _, _) = read_file_bounded(&file_path).expect("reopen updated");
+        assert_eq!(read_back_2, updated);
+
+        let entries: Vec<String> = fs::read_dir(&dir)
+            .expect("list temp dir")
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .collect();
+        assert_eq!(entries, vec!["note.txt".to_string()]);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn read_missing_file_and_directory_fail_gracefully() {
+        let dir = unique_temp_dir("errors");
+        let missing = dir.join("does_not_exist.txt");
+        let err = read_file_bounded(&missing).expect_err("missing file must error");
+        assert!(err.contains("File not found"), "unexpected error: {err}");
+
+        let dir_err = read_file_bounded(&dir).expect_err("directory must error");
+        assert!(
+            dir_err.contains("Not a regular file"),
+            "unexpected error: {dir_err}"
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn enforces_50mb_size_guard() {
+        assert!(check_size_limit(MAX_DISK_FILE_BYTES, "File on disk").is_ok());
+        let err = check_size_limit(MAX_DISK_FILE_BYTES + 1, "Save aborted: payload")
+            .expect_err("over-limit size must be rejected");
+        assert!(err.contains("50 MB"), "unexpected error: {err}");
+    }
+
+    #[test]
+    fn reports_readonly_flag_on_reopen() {
+        let dir = unique_temp_dir("readonly");
+        let file_path = dir.join("locked.txt");
+        save_file_atomic(&file_path, b"immutable").expect("seed file");
+
+        let mut perms = fs::metadata(&file_path).expect("meta").permissions();
+        perms.set_readonly(true);
+        fs::set_permissions(&file_path, perms).expect("set readonly");
+
+        let (_, _, read_only, _) = read_file_bounded(&file_path).expect("read readonly file");
+        assert!(read_only);
+
+        let mut restore = fs::metadata(&file_path).expect("meta").permissions();
+        #[allow(clippy::permissions_set_readonly_false)]
+        restore.set_readonly(false);
+        let _ = fs::set_permissions(&file_path, restore);
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

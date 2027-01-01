@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -122,9 +122,12 @@ pub fn session_dir() -> PathBuf {
     std::env::temp_dir().join("rustpad")
 }
 
-pub fn load_session() -> SavedSession {
-    let path = session_dir().join("session.json");
-    let Ok(raw) = fs::read(&path) else {
+fn session_file_path() -> PathBuf {
+    session_dir().join("session.json")
+}
+
+pub fn load_session_from(path: &Path) -> SavedSession {
+    let Ok(raw) = fs::read(path) else {
         return SavedSession::default();
     };
     let Ok(sess) = serde_json::from_slice::<SavedSession>(&raw) else {
@@ -136,14 +139,145 @@ pub fn load_session() -> SavedSession {
     sess
 }
 
+pub fn save_session_to(path: &Path, session: &SavedSession) -> Result<(), String> {
+    let bytes = serde_json::to_vec(session).map_err(|e| format!("Failed to serialize session: {e}"))?;
+    save_file_atomic(path, &bytes).map(|_| ())
+}
+
+pub fn clear_saved_session_at(path: &Path) {
+    let _ = fs::remove_file(path);
+}
+
+pub fn load_session() -> SavedSession {
+    load_session_from(&session_file_path())
+}
+
 pub fn save_session(session: &SavedSession) {
-    let path = session_dir().join("session.json");
-    if let Ok(bytes) = serde_json::to_vec(session) {
-        let _ = save_file_atomic(&path, &bytes);
-    }
+    let _ = save_session_to(&session_file_path(), session);
 }
 
 pub fn clear_saved_session() {
-    let path = session_dir().join("session.json");
-    let _ = fs::remove_file(&path);
+    clear_saved_session_at(&session_file_path());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    static TEST_COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+    fn unique_session_path(label: &str) -> (PathBuf, PathBuf) {
+        let id = TEST_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let dir = std::env::temp_dir().join(format!(
+            "rustpad_session_test_{label}_{}_{}_{}",
+            std::process::id(),
+            nonce,
+            id
+        ));
+        fs::create_dir_all(&dir).expect("create temp session dir");
+        let file = dir.join("session.json");
+        (dir, file)
+    }
+
+    #[test]
+    fn session_save_load_roundtrip_and_clear() {
+        let (dir, path) = unique_session_path("roundtrip");
+
+        let mut sess = SavedSession::default();
+        sess.active_tab_index = 1;
+        sess.font_size = 16;
+        sess.word_wrap = true;
+        sess.recent_files = vec!["C:\\notes\\todo.txt".to_string()];
+        sess.tabs = vec![
+            SavedTabState {
+                title: "clean.rs".to_string(),
+                file_path: Some("C:\\src\\clean.rs".to_string()),
+                language_id: "rust".to_string(),
+                encoding: EncodingId::Utf8,
+                line_ending: LineEnding::Lf,
+                line_numbers: true,
+                cursor_char: 12,
+                doc_generation: 3,
+                saved_content_hash: "abc".to_string(),
+                is_dirty: false,
+                unsaved_text: None,
+            },
+            SavedTabState {
+                title: "Untitled 2.txt".to_string(),
+                file_path: None,
+                language_id: "plain_text".to_string(),
+                encoding: EncodingId::Utf8Bom,
+                line_ending: LineEnding::Crlf,
+                line_numbers: false,
+                cursor_char: 7,
+                doc_generation: 5,
+                saved_content_hash: "def".to_string(),
+                is_dirty: true,
+                unsaved_text: Some("draft recovery text".to_string()),
+            },
+        ];
+
+        save_session_to(&path, &sess).expect("save session");
+        let loaded = load_session_from(&path);
+        assert_eq!(loaded.schema_version, 1);
+        assert_eq!(loaded.active_tab_index, 1);
+        assert_eq!(loaded.font_size, 16);
+        assert!(loaded.word_wrap);
+        assert_eq!(loaded.recent_files, vec!["C:\\notes\\todo.txt"]);
+        assert_eq!(loaded.tabs.len(), 2);
+        assert_eq!(
+            loaded.tabs[1].unsaved_text.as_deref(),
+            Some("draft recovery text")
+        );
+        assert!(loaded.tabs[1].is_dirty);
+
+        clear_saved_session_at(&path);
+        assert!(!path.exists());
+        assert!(load_session_from(&path).tabs.is_empty());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn session_recovers_safely_from_corrupt_json_and_unknown_schema() {
+        let (dir, path) = unique_session_path("corrupt");
+
+        fs::write(&path, b"{not valid json").expect("write corrupt json");
+        let recovered = load_session_from(&path);
+        assert_eq!(recovered.schema_version, 1);
+        assert!(recovered.tabs.is_empty());
+
+        fs::write(&path, br#"{"schema_version":99,"active_tab_index":4}"#)
+            .expect("write unknown schema");
+        let fallback = load_session_from(&path);
+        assert_eq!(fallback.schema_version, 1);
+        assert_eq!(fallback.active_tab_index, 0);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn session_applies_defaults_for_missing_optional_fields() {
+        let (dir, path) = unique_session_path("defaults");
+        fs::write(&path, br#"{"schema_version":1,"active_tab_index":0}"#)
+            .expect("write minimal session");
+
+        let loaded = load_session_from(&path);
+        assert_eq!(loaded.font_family, "Cascadia Mono");
+        assert_eq!(loaded.font_size, 14);
+        assert_eq!(loaded.line_height_pct, 158);
+        assert_eq!(loaded.tab_size, 4);
+        assert!(loaded.indent_with_spaces);
+        assert!(loaded.recovery_enabled);
+        assert_eq!(loaded.default_encoding, EncodingId::Utf8);
+        assert_eq!(loaded.default_line_ending, LineEnding::Crlf);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

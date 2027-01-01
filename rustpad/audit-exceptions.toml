@@ -1,0 +1,17 @@
+# Rustpad cargo-audit exception policy
+#
+# Rules enforced by scripts/validate-audit-exceptions.mjs in CI and release workflows:
+# 1. Every exception must target one specific advisory ID (e.g. "RUSTSEC-2026-0001").
+# 2. Wildcards and blanket ignores are forbidden.
+# 3. Every entry must include a clear written `reason` explaining why the advisory
+#    does not apply or why remediation is pending.
+# 4. Every entry must include a `review_by` date in ISO YYYY-MM-DD format that is
+#    today or in the future (expired exceptions fail CI).
+#
+# Example entry:
+# [[exception]]
+# id = "RUSTSEC-YYYY-NNNN"
+# reason = "Explain concrete impact analysis and planned fix."
+# review_by = "2027-06-01"
+
+exception = []

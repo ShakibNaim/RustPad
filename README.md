@@ -19,7 +19,7 @@ Powered by **pure Rust + Slint + `ropey` + `syntect` + `pulldown-cmark`** (zero 
 
 <br />
 
-**[Download Latest Windows 11 Installer & Portable `.exe`](https://github.com/ShakibNaim/RustPad/releases/latest)** &nbsp;·&nbsp; **[Try Live Web Preview](https://shakibnaim.github.io/RustPad/)**
+**[Download Latest Windows 11 Installer & Portable `.exe`](https://github.com/ShakibNaim/RustPad/releases/latest)** &nbsp;·&nbsp; **[Try Interactive Web Demo](https://shakibnaim.github.io/RustPad/)** *(may differ from native app)*
 
 </div>
 
@@ -39,13 +39,12 @@ Windows 11 Notepad gained helpful features like tabs and Markdown—along with b
 
 ## Which App Is the Primary Product?
 
-This repository contains three clear targets—**`rustpad/` is the shipped Windows 11 product**:
+**`rustpad/` is the sole native Windows 11 product.** The legacy `src-tauri/` directory has been removed and its native assets (`icon.ico`, `128x128.png`, NSIS bitmaps) now live inside `rustpad/assets/`.
 
 | Directory | Status | Stack | Purpose |
 | :--- | :--- | :--- | :--- |
 | **`rustpad/`** | **Primary Product (v0.2.2)** | Pure Rust + Slint + `ropey` + `syntect` + `pulldown-cmark` + NSIS | Official Windows 11 desktop releases (`Rustpad_0.2.2_x64-setup.exe` & `Rustpad_0.2.2_x64-portable.exe`). Single-process, zero WebView2. |
-| **`src/`** | **Web Preview** | React + TypeScript + CodeMirror 6 | Interactive browser preview deployed to GitHub Pages (`npm run dev` / `npm run build`). |
-| **`src-tauri/`** | **Legacy Reference** | Tauri 2 + WebView2 | Earlier desktop generation kept for reference and compatibility tests. Not built for GitHub Releases. |
+| **`src/`** | **Interactive Web Demo** | React + TypeScript + CodeMirror 6 | Browser-based demo deployed to GitHub Pages (`npm run dev` / `npm run build`). Behavior, shortcuts, and file APIs may differ from the native Windows app. |
 
 ---
 
@@ -83,7 +82,7 @@ This repository contains three clear targets—**`rustpad/` is the shipped Windo
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-> **Note:** Running `npm run dev` launches the interactive browser preview (`src/`, IndexedDB / File System Access adapter). The shipped Windows 11 executables are built exclusively from **`rustpad/`** by [`.github/workflows/release.yml`](./.github/workflows/release.yml).
+> **Note:** Running `npm run dev` launches the **interactive browser demo** (`src/`, React + CodeMirror 6 + IndexedDB / File System Access adapter), which may differ from the native Windows app. Shipped Windows 11 executables are built exclusively from **`rustpad/`** by [`.github/workflows/release.yml`](./.github/workflows/release.yml).
 
 ---
 
@@ -122,7 +121,7 @@ makensis.exe /INPUTCHARSET UTF8 /DVERSION=0.2.2 rustpad/installer/rustpad.nsi
 | `Ctrl++` / `Ctrl+-` / `Ctrl+0` | Zoom In / Out / Reset | `Ctrl+,` | Settings |
 | `Ctrl+B` / `Ctrl+I` | Bold / Italic (Markdown Raw) | `Ctrl+A` | Select All |
 
-> The interactive browser preview (`src/`) also includes `Ctrl+P` printing and draggable tab reordering; see [`docs/SHORTCUT_TEST_MATRIX.md`](./docs/SHORTCUT_TEST_MATRIX.md) for the legacy `src-tauri/` / WebView2 interception test checklist.
+> See [`docs/SHORTCUT_TEST_MATRIX.md`](./docs/SHORTCUT_TEST_MATRIX.md) for the native `rustpad/` keyboard shortcut verification checklist. The interactive web demo (`src/`) may differ from the native app (for example, it also includes browser-style `Ctrl+P` printing and drag-to-reorder tabs).
 
 ---
 
@@ -164,26 +163,37 @@ npm run build
 
 The desktop executable is output to `rustpad/target/release/rustpad.exe`.
 
-### Automated GitHub Actions (CI, Releases & Optional Code Signing)
+### Automated GitHub Actions (CI, `cargo audit`, Renderer Benchmarks & Releases)
 
-- **[`.github/workflows/ci.yml`](./.github/workflows/ci.yml)** runs on pull requests and pushes to `main`: verifies `LICENSE`, version alignment, offline/AI-free dependencies, NSIS ASCII strings, web preview tests/build, plus Windows x64 `cargo test`, release build, PE/FileVersion checks, clean NSIS installer compilation, and a 3-second startup smoke test.
-- **[`.github/workflows/release.yml`](./.github/workflows/release.yml)** runs on every push to `main` (and on `v*` tags or manual workflow run) to test, build, and publish the **2 latest Windows 11 x64 executables** cleanly tagged as **Latest** on GitHub Releases:
+- **[`.github/workflows/ci.yml`](./.github/workflows/ci.yml)** runs on pull requests, pushes to `main`, and a **weekly Monday 06:00 UTC schedule**:
+  - Verifies `LICENSE`, version alignment, removal of `src-tauri/`, presence of `rustpad/assets/*`, offline/AI-free dependencies, NSIS ASCII strings, and the interactive web demo build/tests.
+  - Runs **`cargo audit`** (fails on security vulnerabilities, reports other advisories as warnings). Exceptions are permitted only in [`rustpad/audit-exceptions.toml`](./rustpad/audit-exceptions.toml) with a specific advisory ID, written reason, and future `review_by` date enforced by `scripts/validate-audit-exceptions.mjs`.
+  - Runs Windows x64 `cargo test` (including save/reopen, session recovery, encodings, ReDoS guard, Markdown safety, and isolated HKCU `.txt` ledger capture/restore tests), checks the `rustpad` crate for compiler warnings, and executes a **silent install → verify → silent uninstall → `.txt` settings restoration** smoke test.
+  - Compares three Slint renderer configurations (`dual` default vs `--no-default-features --features renderer-software` vs `renderer-femtovg`) for `.exe` size and 3-second idle Working Set RAM in the workflow summary.
+- **[`.github/workflows/release.yml`](./.github/workflows/release.yml)** is gated on **`cargo audit`** and publishes isolated release channels:
+  - **Pushes to `main`** publish **pre-releases** under `v<version>-pre.<short-sha>` (`prerelease: true`, `make_latest: false`) and never modify or delete assets on a stable release.
+  - **Explicit `v*` tags** (e.g. `v0.2.2`, without `-pre`/`-alpha`/`-beta`/`-rc`) publish as the **Latest** stable release (`prerelease: false`, `make_latest: true`).
 
-- **`Rustpad_0.2.2_x64-setup.exe`** — Per-user NSIS installer (Start Menu & Desktop shortcut checkboxes, 66 Open With types, Default Apps, `New → Text Document`, right-click menu, single-instance tabs, uninstall-first Reinstall/Uninstall/Cancel flow, and keep/erase user data prompt)
-- **`Rustpad_0.2.2_x64-portable.exe`** — Standalone portable executable
-- **`SHA256SUMS.txt`** — Checksum manifest
+Each release publishes:
+- **`Rustpad_<version>_x64-setup.exe`** — Per-user NSIS installer (Start Menu & Desktop shortcut checkboxes, 66 Open With types, Default Apps, `New → Text Document`, right-click menu, single-instance tabs, uninstall-first Reinstall/Uninstall/Cancel flow, and keep/erase user data prompt)
+- **`Rustpad_<version>_x64-portable.exe`** — Standalone portable executable
+- **`SHA256SUMS.txt`** — SHA-256 verification manifest
 
-To **Authenticode-sign** both executables (never commit certificates or private keys to Git):
+### Code Signing Status (Unsigned Builds + SHA-256 Verification)
 
-1. Obtain a Windows code-signing certificate (`.pfx`) from a trusted CA (or use a cloud signing service / SignPath for open-source projects).
-2. Add these secrets under **GitHub Repository → Settings → Secrets and variables → Actions**:
-   - `WINDOWS_CERTIFICATE` — Base64-encoded `.pfx` certificate
-   - `WINDOWS_CERTIFICATE_PASSWORD` — Certificate password
-3. Push updates to `main` (or push tag `v0.2.2`). The workflow builds, optionally signs when those secrets are configured, and updates the **Latest** GitHub Release automatically.
+Rustpad Windows executables are currently **unsigned** (no `.pfx` secrets and no self-signed certificates are used for public releases). Windows SmartScreen may show an *Unknown publisher* prompt on first launch. Verify your downloaded executable against `SHA256SUMS.txt` in PowerShell before running:
 
-### Live Web Preview (GitHub Pages) & Search Metadata
+```powershell
+Get-FileHash .\Rustpad_0.2.2_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Rustpad_0.2.2_x64-portable.exe -Algorithm SHA256
+Get-Content .\SHA256SUMS.txt
+```
 
-[`.github/workflows/pages.yml`](./.github/workflows/pages.yml) automatically builds and deploys the interactive web preview, social share card (`og-image.png`), `robots.txt`, and `sitemap.xml` to `https://shakibnaim.github.io/RustPad/` on every push to `main`.
+We plan to **reapply to SignPath** once the project is more established; `release.yml` retains a commented optional SignPath integration hook.
+
+### Interactive Web Demo (GitHub Pages) & Search Metadata
+
+[`.github/workflows/pages.yml`](./.github/workflows/pages.yml) builds and deploys the interactive browser demo (`src/`), social share card (`og-image.png`), `robots.txt`, and `sitemap.xml` to `https://shakibnaim.github.io/RustPad/` on every push to `main`. The demo runs entirely in the browser and may differ from the native Windows app.
 
 - **GitHub Pages:** In **Repository → Settings → Pages**, set **Source** to **GitHub Actions** once.
 - **Google Search Console:** Add `https://shakibnaim.github.io/RustPad/` as a URL prefix property, submit `sitemap.xml`, and click **Request Indexing**.
@@ -192,9 +202,9 @@ To **Authenticode-sign** both executables (never commit certificates or private 
 
 ## Documentation
 
-- [`docs/BENCHMARKS.md`](./docs/BENCHMARKS.md) — Repeatable Windows 11 release benchmark matrix (`1 KB` to `50 MB`) for `rustpad/`
-- [`docs/SHORTCUT_TEST_MATRIX.md`](./docs/SHORTCUT_TEST_MATRIX.md) — Legacy `src-tauri/` / WebView2 keyboard shortcut checklist
-- [`src-tauri/README.md`](./src-tauri/README.md) — Archived legacy Tauri 2 reference notice
+- [`docs/BENCHMARKS.md`](./docs/BENCHMARKS.md) — Repeatable Windows 11 release benchmark matrix (`1 KB` to `50 MB`) and Slint renderer comparison table for `rustpad/`
+- [`docs/SHORTCUT_TEST_MATRIX.md`](./docs/SHORTCUT_TEST_MATRIX.md) — Native `rustpad/` keyboard shortcut verification checklist
+- [`rustpad/audit-exceptions.toml`](./rustpad/audit-exceptions.toml) — Committed `cargo audit` exception policy (specific advisory ID, written reason, and review date)
 
 ---
 

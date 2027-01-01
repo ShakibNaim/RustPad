@@ -11,7 +11,7 @@ mod single_instance;
 mod win_integration;
 
 use std::cell::RefCell;
-use std::cmp::{max, min};
+use std::cmp::min;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{SystemTime, UNIX_EPOCH};

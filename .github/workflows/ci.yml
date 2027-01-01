@@ -1,4 +1,4 @@
-name: CI (Tests, Build & Windows Smoke Check)
+name: CI (Tests, Audit, Renderer & Windows Install Check)
 
 on:
   pull_request:
@@ -7,6 +7,9 @@ on:
   push:
     branches:
       - main
+  schedule:
+    # Weekly dependency advisory audit (Monday 06:00 UTC)
+    - cron: '0 6 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -18,13 +21,18 @@ concurrency:
 
 jobs:
   metadata-and-web-preview:
-    name: Metadata, Security & Web Preview Checks
+    name: Metadata, Assets & Web Demo Checks
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify license, version alignment, installer ASCII & offline dependencies
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify license, native assets, removal of src-tauri, version alignment & offline crates
         run: |
           node -e '
             const fs = require("fs");
@@ -34,11 +42,25 @@ jobs:
             const lic = fs.readFileSync("LICENSE", "utf8");
             if (!lic.includes("Apache License") || !lic.includes("Version 2.0")) fail("LICENSE is not Apache 2.0");
 
+            if (fs.existsSync("src-tauri")) fail("Legacy src-tauri/ directory must remain removed");
+            for (const asset of [
+              "rustpad/assets/icon.ico",
+              "rustpad/assets/128x128.png",
+              "rustpad/assets/nsis/header.bmp",
+              "rustpad/assets/nsis/sidebar.bmp"
+            ]) {
+              if (!fs.existsSync(asset)) fail(`Missing native asset: ${asset}`);
+            }
+
             const cargo = fs.readFileSync("rustpad/Cargo.toml", "utf8");
             const verMatch = cargo.match(/^version\s*=\s*"([^"]+)"/m);
             if (!verMatch) fail("Missing version in rustpad/Cargo.toml");
             const version = verMatch[1];
             const [maj, min, pat] = version.split(".").map(Number);
+
+            for (const feat of ["renderer-software", "renderer-femtovg"]) {
+              if (!cargo.includes(`${feat} =`)) fail(`Missing optional renderer feature ${feat} in rustpad/Cargo.toml`);
+            }
 
             // Confirm no HTTP, telemetry, or AI crates leaked into the primary desktop binary
             for (const banned of ["reqwest", "ureq", "hyper", "curl", "openai", "genai", "anthropic", "sentry", "telemetry", "posthog"]) {
@@ -49,9 +71,11 @@ jobs:
             const buildRs = fs.readFileSync("rustpad/build.rs", "utf8");
             const hexVer = `0x${String(maj).padStart(4, "0")}_${String(min).padStart(4, "0")}_${String(pat).padStart(4, "0")}_0000`;
             if (!buildRs.includes(hexVer)) fail(`rustpad/build.rs missing expected version constant ${hexVer}`);
+            if (!buildRs.includes("assets/icon.ico")) fail("rustpad/build.rs must reference assets/icon.ico");
 
             const nsi = fs.readFileSync("rustpad/installer/rustpad.nsi", "utf8");
             if (!nsi.includes(`!define VERSION "${version}"`)) fail(`rustpad.nsi VERSION != ${version}`);
+            if (nsi.includes("src-tauri")) fail("rustpad.nsi still references removed src-tauri/");
             for (const req of ["MUI_PAGE_COMPONENTS", "SecStartMenu", "SecDesktop", "SecIntegration", "_?="]) {
               if (!nsi.includes(req)) fail(`rustpad.nsi missing required token: ${req}`);
             }
@@ -67,28 +91,133 @@ jobs:
             const indexHtml = fs.readFileSync("index.html", "utf8");
             if (!indexHtml.includes(`"softwareVersion": "${version}"`)) fail(`index.html softwareVersion != ${version}`);
 
-            console.log(`PASS: All metadata, LICENSE, version (${version}), NSIS ASCII, and offline-crate checks passed.`);
+            console.log(`PASS: All metadata, native assets, src-tauri removal, version (${version}), NSIS ASCII, and offline-crate checks passed.`);
           '
+
+      - name: Validate cargo-audit exception policy
+        run: node scripts/validate-audit-exceptions.mjs rustpad/audit-exceptions.toml
+
+      - name: Install web demo dependencies
+        run: npm install
+
+      - name: Run shared core unit tests
+        run: npm run test:core
+
+      - name: Typecheck web demo
+        run: npm run lint
+
+      - name: Build web demo bundle
+        run: npm run build
+
+  cargo-audit:
+    name: Dependency Security Audit (cargo audit)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - name: Install web preview dependencies
-        run: npm install
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
 
-      - name: Run shared core unit tests
-        run: npm run test:core
+      - name: Validate exception policy
+        id: policy
+        run: node scripts/validate-audit-exceptions.mjs rustpad/audit-exceptions.toml "$GITHUB_OUTPUT"
 
-      - name: Typecheck web preview
-        run: npm run lint
+      - name: Ensure Cargo.lock exists
+        run: |
+          if [ ! -f rustpad/Cargo.lock ]; then
+            cargo generate-lockfile --manifest-path rustpad/Cargo.toml
+          fi
 
-      - name: Build web preview bundle
-        run: npm run build
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+
+      - name: Run cargo audit (fail on vulnerabilities, warn on other advisories)
+        env:
+          IGNORE_ARGS: ${{ steps.policy.outputs.ignore_args }}
+        run: |
+          set +e
+          # shellcheck disable=SC2086
+          cargo audit --file rustpad/Cargo.lock --json $IGNORE_ARGS > /tmp/cargo-audit.json 2> /tmp/cargo-audit.stderr
+          AUDIT_EXIT=$?
+          set -e
+
+          node -e '
+            const fs = require("fs");
+            const auditExit = Number(process.argv[1]);
+            const raw = fs.existsSync("/tmp/cargo-audit.json") ? fs.readFileSync("/tmp/cargo-audit.json", "utf8").trim() : "";
+            const stderr = fs.existsSync("/tmp/cargo-audit.stderr") ? fs.readFileSync("/tmp/cargo-audit.stderr", "utf8").trim() : "";
+            if (!raw) {
+              console.error("cargo audit produced no JSON output (exit " + auditExit + "):", stderr);
+              process.exit(1);
+            }
+            let report;
+            try {
+              report = JSON.parse(raw);
+            } catch (e) {
+              console.error("Failed to parse cargo audit JSON:", e.message, stderr);
+              process.exit(1);
+            }
+
+            const vulns = (report.vulnerabilities && Array.isArray(report.vulnerabilities.list))
+              ? report.vulnerabilities.list
+              : [];
+            const warningGroups = report.warnings || {};
+            let warningCount = 0;
+
+            const summaryLines = [
+              "### Rustpad `cargo audit` Summary",
+              "",
+              `- **Vulnerabilities (blocking):** ${vulns.length}`,
+            ];
+
+            for (const [kind, items] of Object.entries(warningGroups)) {
+              if (!Array.isArray(items) || items.length === 0) continue;
+              warningCount += items.length;
+              for (const item of items) {
+                const pkg = item.package ? `${item.package.name} ${item.package.version}` : "unknown";
+                const adv = item.advisory ? `${item.advisory.id}: ${item.advisory.title}` : (item.kind || kind);
+                console.log(`::warning title=cargo-audit (${kind})::${pkg} — ${adv}`);
+              }
+            }
+
+            summaryLines.push(`- **Other advisories (warnings only):** ${warningCount}`);
+
+            if (vulns.length > 0) {
+              summaryLines.push("", "| Advisory | Crate | Title |", "| :--- | :--- | :--- |");
+              for (const v of vulns) {
+                const id = v.advisory?.id || "UNKNOWN";
+                const title = v.advisory?.title || "Vulnerability";
+                const pkg = v.package ? `${v.package.name} ${v.package.version}` : "unknown";
+                const url = v.advisory?.url ? ` (${v.advisory.url})` : "";
+                console.log(`::error title=cargo-audit vulnerability (${id})::${pkg} — ${title}${url}`);
+                summaryLines.push(`| ${id} | ${pkg} | ${title} |`);
+              }
+            }
+
+            if (process.env.GITHUB_STEP_SUMMARY) {
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summaryLines.join("\n") + "\n\n");
+            }
+
+            if (vulns.length > 0) {
+              process.exit(1);
+            }
+            if (auditExit !== 0) {
+              console.error(`cargo audit exited with code ${auditExit} without reported vulnerabilities: ${stderr}`);
+              process.exit(auditExit);
+            }
+            console.log(`PASS: 0 vulnerabilities found (${warningCount} non-vulnerability advisory warning(s)).`);
+          ' "$AUDIT_EXIT"
 
   windows-native-ci:
-    name: Pure-Rust Windows Build, Tests & Smoke Check
+    name: Pure-Rust Windows Tests, Renderers & Install Smoke Check
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -118,13 +247,36 @@ jobs:
         with:
           workspaces: rustpad
 
-      - name: Run Rust unit tests
+      - name: Run Rust unit tests (save/reopen, recovery, encodings, search, markdown, .txt ledger)
         run: cargo test --manifest-path rustpad/Cargo.toml
 
-      - name: Build Windows x64 release executable
+      - name: Check Rustpad crate for compiler warnings
+        shell: pwsh
+        run: |
+          $jsonLines = cargo check --tests --manifest-path rustpad/Cargo.toml --target x86_64-pc-windows-msvc --message-format=json
+          if ($LASTEXITCODE -ne 0) { throw "cargo check failed (exit $LASTEXITCODE)" }
+          $targetManifest = (Resolve-Path "rustpad/Cargo.toml").Path.ToLowerInvariant()
+          $warnings = @()
+          foreach ($line in $jsonLines) {
+            if (-not $line.StartsWith("{")) { continue }
+            $msg = $line | ConvertFrom-Json -ErrorAction SilentlyContinue
+            if ($null -eq $msg -or $msg.reason -ne "compiler-message") { continue }
+            if ($msg.manifest_path.ToLowerInvariant() -ne $targetManifest) { continue }
+            if ($msg.message.level -eq "warning") {
+              $warnings += $msg.message.rendered
+            }
+          }
+          if ($warnings.Count -gt 0) {
+            Write-Host "::warning title=Rustpad compiler warnings::$($warnings.Count) warning(s) reported in rustpad crate"
+            $warnings | ForEach-Object { Write-Host $_ }
+            throw "Found $($warnings.Count) compiler warning(s) in rustpad crate."
+          }
+          Write-Host "PASS: 0 compiler warnings in rustpad crate."
+
+      - name: Build Windows x64 release executable (default dual renderer)
         run: cargo build --release --manifest-path rustpad/Cargo.toml --target x86_64-pc-windows-msvc
 
-      - name: Windows binary & NSIS installer smoke tests
+      - name: Windows binary & NSIS installer silent install/uninstall smoke tests
         shell: pwsh
         run: |
           $version = "${{ steps.meta.outputs.version }}"
@@ -147,7 +299,7 @@ jobs:
             throw "Embedded FileVersion '$fileVersion' does not match expected '$version'"
           }
 
-          # Verify clean NSIS installer compilation (UTF-8 input charset)
+          # Build NSIS installer (UTF-8 input charset)
           $outDir = Join-Path $env:RUNNER_TEMP "rustpad-ci-smoke"
           New-Item -ItemType Directory -Force -Path $outDir | Out-Null
           $setupOut = Join-Path $outDir "Rustpad_${version}_x64-setup.exe"
@@ -159,16 +311,196 @@ jobs:
           if ($setupBytes[0] -ne 0x4D -or $setupBytes[1] -ne 0x5A) { throw "Invalid PE MZ header in setup installer" }
           Write-Host "NSIS setup built cleanly: $([Math]::Round($setupBytes.Length / 1MB, 2)) MB"
 
-          # Launch smoke test: confirm executable boots and stays alive (no immediate startup crash)
-          $proc = Start-Process -FilePath $exeItem.FullName -PassThru
-          try {
-            Start-Sleep -Seconds 3
-            if ($proc.HasExited) {
-              throw "rustpad.exe exited prematurely on startup with code $($proc.ExitCode)"
-            }
-            Write-Host "PASS: rustpad.exe stayed healthy for 3s startup smoke check (PID $($proc.Id))."
-          } finally {
-            if (-not $proc.HasExited) {
-              Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+          # Helper to snapshot and restore HKCU registry values exactly
+          function Get-RegSnapshot($subPath, $valName) {
+            $full = "Registry::HKEY_CURRENT_USER\$subPath"
+            if (-not (Test-Path $full)) { return @{ KeyExists = $false; Exists = $false; Value = $null; Kind = $null } }
+            $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($subPath, $false)
+            try {
+              $names = $key.GetValueNames()
+              $exists = if ($valName -eq "") { $names -contains "" } else { $names -contains $valName }
+              if (-not $exists) { return @{ KeyExists = $true; Exists = $false; Value = $null; Kind = $null } }
+              return @{
+                KeyExists = $true
+                Exists    = $true
+                Value     = $key.GetValue($valName, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+                Kind      = $key.GetValueKind($valName)
+              }
+            } finally {
+              $key.Close()
             }
           }
+
+          function Restore-RegSnapshot($subPath, $valName, $snap) {
+            if (-not $snap.KeyExists) {
+              $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($subPath, $false)
+              if ($null -ne $key) {
+                $key.Close()
+                [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKeyTree($subPath, $false)
+              }
+              return
+            }
+            $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($subPath)
+            try {
+              if ($snap.Exists) {
+                $key.SetValue($valName, $snap.Value, $snap.Kind)
+              } else {
+                $key.DeleteValue($valName, $false)
+              }
+            } finally {
+              $key.Close()
+            }
+          }
+
+          $tracked = @(
+            @{ Sub = "Software\Classes\.txt"; Name = "" },
+            @{ Sub = "Software\Classes\.txt"; Name = "Content Type" },
+            @{ Sub = "Software\Classes\.txt"; Name = "PerceivedType" },
+            @{ Sub = "Software\Classes\.txt\ShellNew"; Name = "NullFile" },
+            @{ Sub = "Software\Classes\.txt\OpenWithProgids"; Name = "Rustpad.txt" },
+            @{ Sub = "Software\RegisteredApplications"; Name = "Rustpad" }
+          )
+
+          $snapshots = @()
+          foreach ($t in $tracked) {
+            $snapshots += @{ Sub = $t.Sub; Name = $t.Name; Snap = (Get-RegSnapshot $t.Sub $t.Name) }
+          }
+
+          $installDir = Join-Path $env:LOCALAPPDATA "Programs\Rustpad"
+          $desktopLnk = Join-Path ([Environment]::GetFolderPath("Desktop")) "Rustpad.lnk"
+          $startMenuDir = Join-Path ([Environment]::GetFolderPath("Programs")) "Rustpad"
+          $startMenuLnk = Join-Path $startMenuDir "Rustpad.lnk"
+
+          try {
+            # Silent install (/S)
+            $inst = Start-Process -FilePath $setupOut -ArgumentList "/S" -Wait -PassThru
+            if ($inst.ExitCode -ne 0) { throw "Silent install failed with exit code $($inst.ExitCode)" }
+
+            if (-not (Test-Path "$installDir\rustpad.exe")) { throw "Installed rustpad.exe missing" }
+            if (-not (Test-Path "$installDir\uninstall.exe")) { throw "Installed uninstall.exe missing" }
+            if (-not (Test-Path $desktopLnk)) { throw "Desktop shortcut missing after install" }
+            if (-not (Test-Path $startMenuLnk)) { throw "Start Menu shortcut missing after install" }
+
+            $uninstKey = Get-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Rustpad" -ErrorAction SilentlyContinue
+            if ($null -eq $uninstKey) { throw "Uninstall registry key missing after install" }
+
+            $afterReg = Get-RegSnapshot "Software\RegisteredApplications" "Rustpad"
+            if (-not $afterReg.Exists) { throw "RegisteredApplications\Rustpad missing after install" }
+
+            $afterOw = Get-RegSnapshot "Software\Classes\.txt\OpenWithProgids" "Rustpad.txt"
+            if (-not $afterOw.Exists) { throw ".txt\OpenWithProgids\Rustpad.txt missing after install" }
+
+            $afterSn = Get-RegSnapshot "Software\Classes\.txt\ShellNew" "NullFile"
+            if (-not $afterSn.Exists) { throw ".txt\ShellNew\NullFile missing after install" }
+
+            Write-Host "PASS: Silent install verified files, shortcuts, and HKCU shell integration."
+
+            # Launch smoke test on installed binary
+            $proc = Start-Process -FilePath "$installDir\rustpad.exe" -PassThru
+            try {
+              Start-Sleep -Seconds 3
+              if ($proc.HasExited) {
+                throw "Installed rustpad.exe exited prematurely on startup with code $($proc.ExitCode)"
+              }
+              Write-Host "PASS: Installed rustpad.exe stayed healthy for 3s (PID $($proc.Id))."
+            } finally {
+              if (-not $proc.HasExited) {
+                Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+                Start-Sleep -Milliseconds 500
+              }
+            }
+
+            # Silent uninstall (/S _?=...) synchronously
+            $uninst = Start-Process -FilePath "$installDir\uninstall.exe" -ArgumentList "/S", "_?=$installDir" -Wait -PassThru
+            if ($uninst.ExitCode -ne 0) { throw "Silent uninstall failed with exit code $($uninst.ExitCode)" }
+            Start-Sleep -Milliseconds 500
+
+            if (Test-Path "$installDir\rustpad.exe") { throw "rustpad.exe still exists after uninstall" }
+            if (Test-Path $desktopLnk) { throw "Desktop shortcut still exists after uninstall" }
+            if (Test-Path $startMenuLnk) { throw "Start Menu shortcut still exists after uninstall" }
+            if (Test-Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Rustpad") { throw "Uninstall registry key still exists after uninstall" }
+            if (Test-Path "HKCU:\Software\Rustpad") { throw "HKCU:\Software\Rustpad still exists after uninstall" }
+
+            # Verify every pre-existing .txt and RegisteredApplications setting was restored
+            foreach ($item in $snapshots) {
+              $now = Get-RegSnapshot $item.Sub $item.Name
+              if ($now.Exists -ne $item.Snap.Exists) {
+                throw "Registry restoration mismatch for HKCU:\$($item.Sub)\$($item.Name): existed before=$($item.Snap.Exists), exists after=$($now.Exists)"
+              }
+              if ($item.Snap.Exists -and ([string]$now.Value -ne [string]$item.Snap.Value)) {
+                throw "Registry value restoration mismatch for HKCU:\$($item.Sub)\$($item.Name): before='$($item.Snap.Value)', after='$($now.Value)'"
+              }
+            }
+            Write-Host "PASS: Silent uninstall removed Rustpad artifacts and restored all snapshotted .txt settings."
+          } finally {
+            Get-Process -Name "rustpad" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            foreach ($item in $snapshots) {
+              Restore-RegSnapshot $item.Sub $item.Name $item.Snap
+            }
+            if (Test-Path $installDir) {
+              Remove-Item -Path $installDir -Recurse -Force -ErrorAction SilentlyContinue
+            }
+          }
+
+      - name: Benchmark Slint renderer variants (dual vs software-only vs femtovg-only)
+        shell: pwsh
+        run: |
+          $benchDir = Join-Path $env:RUNNER_TEMP "rustpad-renderer-bench"
+          New-Item -ItemType Directory -Force -Path $benchDir | Out-Null
+          $builtExe = "rustpad/target/x86_64-pc-windows-msvc/release/rustpad.exe"
+
+          # Copy already-built dual-renderer executable first
+          $dualCopy = Join-Path $benchDir "rustpad-dual.exe"
+          Copy-Item $builtExe $dualCopy -Force
+
+          # Build software-only variant
+          cargo build --release --manifest-path rustpad/Cargo.toml --target x86_64-pc-windows-msvc --no-default-features --features renderer-software
+          if ($LASTEXITCODE -ne 0) { throw "software-only renderer build failed" }
+          $swCopy = Join-Path $benchDir "rustpad-software.exe"
+          Copy-Item $builtExe $swCopy -Force
+
+          # Build femtovg-only variant
+          cargo build --release --manifest-path rustpad/Cargo.toml --target x86_64-pc-windows-msvc --no-default-features --features renderer-femtovg
+          if ($LASTEXITCODE -ne 0) { throw "femtovg-only renderer build failed" }
+          $fvCopy = Join-Path $benchDir "rustpad-femtovg.exe"
+          Copy-Item $builtExe $fvCopy -Force
+
+          $variants = @(
+            @{ Name = "Dual (default: software + femtovg)"; Path = $dualCopy },
+            @{ Name = "Software-only"; Path = $swCopy },
+            @{ Name = "FemtoVG-only"; Path = $fvCopy }
+          )
+
+          $rows = @(
+            "### Slint Renderer Comparison (Windows 11 x64 Release)",
+            "",
+            "| Variant | EXE Size (MB) | Idle RAM @ 3s (MB) | Startup Check |",
+            "| :--- | :---: | :---: | :---: |"
+          )
+
+          foreach ($v in $variants) {
+            $sizeMb = [Math]::Round((Get-Item $v.Path).Length / 1MB, 2)
+            $proc = Start-Process -FilePath $v.Path -PassThru
+            try {
+              Start-Sleep -Seconds 3
+              if ($proc.HasExited) {
+                $status = "FAILED (exit $($proc.ExitCode))"
+                $ramMb = "—"
+              } else {
+                $proc.Refresh()
+                $ramMb = [Math]::Round($proc.WorkingSet64 / 1MB, 2)
+                $status = "OK"
+              }
+            } finally {
+              if (-not $proc.HasExited) {
+                Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+                Start-Sleep -Milliseconds 300
+              }
+            }
+            $rows += "| $($v.Name) | $sizeMb | $ramMb | $status |"
+            Write-Host "$($v.Name): $sizeMb MB exe | $ramMb MB idle RAM | $status"
+          }
+
+          $rows += ""
+          $rows += "_Note: Default release builds keep both renderers until these measurements are reviewed._"
+          ($rows -join "`n") + "`n`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8

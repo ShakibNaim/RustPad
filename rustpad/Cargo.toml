@@ -9,8 +9,13 @@ homepage = "https://github.com/ShakibNaim/RustPad"
 edition = "2021"
 rust-version = "1.78"
 
+[features]
+default = ["renderer-software", "renderer-femtovg"]
+renderer-software = ["slint/renderer-software"]
+renderer-femtovg = ["slint/renderer-femtovg"]
+
 [dependencies]
-slint = { version = "1.9", features = ["backend-winit", "renderer-software", "renderer-femtovg"] }
+slint = { version = "1.9", features = ["backend-winit"] }
 ropey = "1.6"
 syntect = "5.3"
 pulldown-cmark = "0.13"

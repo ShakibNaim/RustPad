@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Current ownership ledger schema version.
+#[cfg(any(windows, test))]
 pub const LEDGER_SCHEMA_VERSION: u32 = 1;
 
 /// Hardcoded Windows 11 Default Apps deep link (never accepts frontend input).
@@ -84,6 +85,7 @@ pub const SUPPORTED_EXTENSIONS: &[ExtensionSpec] = &[
     ExtensionSpec { ext: ".out", progid: "Rustpad.log", label: "Log File" },
 ];
 
+#[cfg(any(windows, test))]
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LedgerEntry {
     pub key_path: String,
@@ -94,6 +96,7 @@ pub struct LedgerEntry {
     pub is_reg_none: bool,
 }
 
+#[cfg(any(windows, test))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LedgerDocument {
     pub schema_version: u32,
@@ -103,6 +106,7 @@ pub struct LedgerDocument {
     pub entries: Vec<LedgerEntry>,
 }
 
+#[cfg(any(windows, test))]
 impl LedgerDocument {
     pub fn is_valid_schema(&self) -> bool {
         self.schema_version == LEDGER_SCHEMA_VERSION
@@ -110,6 +114,7 @@ impl LedgerDocument {
     }
 }
 
+#[cfg(any(windows, test))]
 pub fn should_restore_entry(entry: &LedgerEntry, current_value: Option<&str>, exists_now: bool) -> bool {
     if !exists_now {
         return false;
@@ -129,37 +134,10 @@ pub struct WindowsIntegrationSummary {
     pub edition: String,
     pub owner_kind: Option<String>,
     pub app_registered: bool,
-    pub open_with_registered: bool,
     pub context_menu_registered: bool,
     pub new_text_doc_registered: bool,
     pub registered_extensions_count: usize,
     pub total_extensions: usize,
-}
-
-impl WindowsIntegrationSummary {
-    pub fn format_multiline(&self) -> String {
-        if !self.supported {
-            return format!(
-                "Non-Windows preview host.\nOn Windows 11 x64: {} supported Open With formats, Default Apps, context menu, and single-instance tabs.",
-                self.total_extensions
-            );
-        }
-        let mode_label = match self.edition.as_str() {
-            "installer" => "Installed (per-user HKCU)",
-            _ => "Portable Executable",
-        };
-        let owner_label = self.owner_kind.as_deref().unwrap_or("None");
-        format!(
-            "{}\nOwner: {} · App & Default Apps: {} · Open With: {}/{}\nRight-click Explorer: {} · New -> Text Document: {} · Single-instance tabs: Ready",
-            mode_label,
-            owner_label,
-            if self.app_registered { "Registered" } else { "Not registered" },
-            self.registered_extensions_count,
-            self.total_extensions,
-            if self.context_menu_registered { "Registered" } else { "Not registered" },
-            if self.new_text_doc_registered { "Registered" } else { "Missing" },
-        )
-    }
 }
 
 #[derive(Debug, Clone)]
@@ -176,22 +154,16 @@ pub fn supported_extensions_list() -> String {
         .join("  ")
 }
 
+#[cfg(windows)]
 pub fn detect_edition() -> String {
-    #[cfg(windows)]
-    {
-        if let Ok(exe) = std::env::current_exe() {
-            if let Some(dir) = exe.parent() {
-                if dir.join("uninstall.exe").exists() || dir.join("unins000.exe").exists() {
-                    return "installer".to_string();
-                }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            if dir.join("uninstall.exe").exists() || dir.join("unins000.exe").exists() {
+                return "installer".to_string();
             }
         }
-        "portable".to_string()
     }
-    #[cfg(not(windows))]
-    {
-        "non-windows".to_string()
-    }
+    "portable".to_string()
 }
 
 #[cfg(windows)]
@@ -402,8 +374,6 @@ mod win_impl {
                 }
             }
         }
-        let open_with_registered = registered_count == SUPPORTED_EXTENSIONS.len();
-
         let context_menu_registered = hkcu
             .open_subkey_with_flags(&format!("{CONTEXT_MENU_KEY}\\command"), KEY_READ)
             .and_then(|k| k.get_value::<String, _>(""))
@@ -421,7 +391,6 @@ mod win_impl {
             edition,
             owner_kind,
             app_registered,
-            open_with_registered,
             context_menu_registered,
             new_text_doc_registered,
             registered_extensions_count: registered_count,
@@ -644,6 +613,92 @@ mod win_impl {
             .map_err(|e| format!("Could not open Windows Default Apps: {e}"))?;
         Ok(())
     }
+
+    #[cfg(test)]
+    mod win_tests {
+        use super::*;
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        #[test]
+        fn hkcu_scratch_txt_ledger_capture_and_restore_roundtrip() {
+            let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+            let nonce = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0);
+            let root = format!("Software\\RustpadTest_{}_{}", std::process::id(), nonce);
+            let txt_key = format!("{root}\\.txt");
+            let shellnew_key = format!("{root}\\.txt\\ShellNew");
+            let openwith_key = format!("{root}\\.txt\\OpenWithProgids");
+
+            // Seed a pre-existing custom .txt association and ShellNew NullFile
+            {
+                let (k, _) = hkcu.create_subkey(&txt_key).expect("seed .txt");
+                k.set_value("", &"PriorEditor.txt").expect("seed default progid");
+                let (sn, _) = hkcu.create_subkey(&shellnew_key).expect("seed ShellNew");
+                sn.set_value("NullFile", &"prior-marker").expect("seed NullFile");
+            }
+
+            let mut entries = Vec::new();
+            set_str_tracked(&hkcu, &mut entries, &txt_key, "", "Rustpad.txt").expect("track .txt");
+            set_str_tracked(&hkcu, &mut entries, &shellnew_key, "NullFile", "").expect("track NullFile");
+            set_str_tracked(&hkcu, &mut entries, &txt_key, "Content Type", "text/plain")
+                .expect("track content type");
+            set_none_tracked(&hkcu, &mut entries, &openwith_key, "Rustpad.txt")
+                .expect("track OpenWithProgids");
+
+            // Simulate uninstall restore loop
+            for entry in entries.iter().rev() {
+                let Ok(k) = hkcu.open_subkey_with_flags(&entry.key_path, KEY_READ | KEY_WRITE) else {
+                    continue;
+                };
+                if entry.is_reg_none {
+                    if !entry.prior_exists && k.get_raw_value(&entry.value_name).is_ok() {
+                        let _ = k.delete_value(&entry.value_name);
+                    }
+                    continue;
+                }
+                let current = k.get_value::<String, _>(&entry.value_name).ok();
+                if should_restore_entry(entry, current.as_deref(), current.is_some()) {
+                    if entry.prior_exists {
+                        if let Some(ref prev) = entry.prior_value {
+                            let _ = k.set_value(&entry.value_name, prev);
+                        }
+                    } else {
+                        let _ = k.delete_value(&entry.value_name);
+                    }
+                }
+            }
+
+            let txt_after = hkcu.open_subkey_with_flags(&txt_key, KEY_READ).expect("reopen .txt");
+            assert_eq!(
+                txt_after.get_value::<String, _>("").expect("read restored progid"),
+                "PriorEditor.txt"
+            );
+            assert!(
+                txt_after.get_value::<String, _>("Content Type").is_err(),
+                "newly added Content Type should be removed"
+            );
+
+            let sn_after = hkcu
+                .open_subkey_with_flags(&shellnew_key, KEY_READ)
+                .expect("reopen ShellNew");
+            assert_eq!(
+                sn_after.get_value::<String, _>("NullFile").expect("read restored NullFile"),
+                "prior-marker"
+            );
+
+            let ow_after = hkcu
+                .open_subkey_with_flags(&openwith_key, KEY_READ)
+                .expect("reopen OpenWithProgids");
+            assert!(
+                ow_after.get_raw_value("Rustpad.txt").is_err(),
+                "newly added REG_NONE OpenWithProgids entry should be removed"
+            );
+
+            let _ = hkcu.delete_subkey_all(&root);
+        }
+    }
 }
 
 pub fn handle_cli_flags() -> Option<i32> {
@@ -677,7 +732,6 @@ pub fn get_summary() -> WindowsIntegrationSummary {
             edition: "non-windows".to_string(),
             owner_kind: None,
             app_registered: false,
-            open_with_registered: false,
             context_menu_registered: false,
             new_text_doc_registered: false,
             registered_extensions_count: 0,
@@ -776,5 +830,58 @@ mod tests {
         };
         assert!(should_restore_entry(&entry, Some(""), true));
         assert!(!should_restore_entry(&entry, Some("changed"), true));
+        assert!(!should_restore_entry(&entry, None, false));
+
+        let case_entry = LedgerEntry {
+            key_path: "Software\\Classes\\.txt".to_string(),
+            value_name: String::new(),
+            prior_exists: true,
+            prior_value: Some("txtfile".to_string()),
+            written_value: "Rustpad.txt".to_string(),
+            is_reg_none: false,
+        };
+        assert!(should_restore_entry(&case_entry, Some("rustpad.txt"), true));
+        assert!(!should_restore_entry(&case_entry, Some("OtherEditor.txt"), true));
+
+        let reg_none_entry = LedgerEntry {
+            key_path: "Software\\Classes\\.txt\\OpenWithProgids".to_string(),
+            value_name: "Rustpad.txt".to_string(),
+            prior_exists: false,
+            prior_value: None,
+            written_value: String::new(),
+            is_reg_none: true,
+        };
+        assert!(should_restore_entry(&reg_none_entry, None, true));
+        assert!(!should_restore_entry(&reg_none_entry, None, false));
+    }
+
+    #[test]
+    fn ledger_schema_validates_version_and_owner() {
+        let valid_installer = LedgerDocument {
+            schema_version: LEDGER_SCHEMA_VERSION,
+            owner_kind: "installer".to_string(),
+            owner_exe_path: "C:\\Users\\demo\\AppData\\Local\\Programs\\Rustpad\\rustpad.exe".to_string(),
+            in_progress: false,
+            entries: Vec::new(),
+        };
+        assert!(valid_installer.is_valid_schema());
+
+        let valid_portable = LedgerDocument {
+            owner_kind: "portable".to_string(),
+            ..valid_installer.clone()
+        };
+        assert!(valid_portable.is_valid_schema());
+
+        let wrong_version = LedgerDocument {
+            schema_version: 2,
+            ..valid_installer.clone()
+        };
+        assert!(!wrong_version.is_valid_schema());
+
+        let wrong_owner = LedgerDocument {
+            owner_kind: "unknown".to_string(),
+            ..valid_installer
+        };
+        assert!(!wrong_owner.is_valid_schema());
     }
 }

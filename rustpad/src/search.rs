@@ -5,8 +5,6 @@ use ropey::Rope;
 
 #[derive(Debug, Clone)]
 pub struct SearchMatch {
-    pub start_byte: usize,
-    pub end_byte: usize,
     pub start_char: usize,
     pub end_char: usize,
 }
@@ -102,8 +100,6 @@ pub fn find_all_in_rope(
         let start_char = rope.byte_to_char(m.start());
         let end_char = rope.byte_to_char(m.end());
         out.push(SearchMatch {
-            start_byte: m.start(),
-            end_byte: m.end(),
             start_char,
             end_char,
         });
