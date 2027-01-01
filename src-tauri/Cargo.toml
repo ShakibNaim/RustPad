@@ -1,6 +1,6 @@
 [package]
 name = "rustpad"
-version = "0.2.1"
+version = "0.2.2"
 description = "Lightweight, bloat-free, AI-free dark-mode Windows 11 Notepad alternative"
 authors = ["Naibur Shakib"]
 license = "Apache-2.0"

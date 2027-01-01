@@ -1,6 +1,6 @@
 {
   "name": "Rustpad",
-  "description": "Lightweight, bloat-free, AI-free dark-mode Windows 11 Notepad alternative with Rust + Tauri 2 backend, CodeMirror 6 editing, atomic saves, crash recovery, and 24-language syntax highlighting.",
+  "description": "Fast, bloat-free, 100% AI-free dark-mode Windows 11 Notepad alternative built in pure Rust (Slint, ropey, syntect, pulldown-cmark) with zero WebView2, atomic saves, crash recovery, and 25-language syntax highlighting, plus an interactive browser preview.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

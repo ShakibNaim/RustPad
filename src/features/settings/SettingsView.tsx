@@ -479,7 +479,7 @@ export function SettingsView({
               </span>
             }
             description="Lightweight, bloat-free, AI-free dark-mode Windows 11 Notepad alternative."
-            control={<span className="text-xs text-[#9b9da3] tabular-nums">Version 0.2.1</span>}
+            control={<span className="text-xs text-[#9b9da3] tabular-nums">Version 0.2.2</span>}
           />
           <Row
             label="Auto-updater"
@@ -488,7 +488,7 @@ export function SettingsView({
           />
           <Row
             label="Created by"
-            description="Built with Rust, Tauri 2, React, TypeScript, and CodeMirror 6."
+            description="Primary desktop app built in pure Rust (Slint, ropey, syntect). Web preview powered by React and CodeMirror 6."
             control={<span className="text-xs font-medium text-[#f0f0f2]">Naibur Shakib</span>}
           />
           <Row

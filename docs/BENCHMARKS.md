@@ -1,13 +1,13 @@
 # Rustpad Benchmark Matrix
 
-Record **actual measured values** from a stripped Windows 11 x64 release build (`cargo tauri build`) on representative hardware. Do not fabricate or estimate numbers.
+Record **actual measured values** from a stripped Windows 11 x64 release build (`cargo build --release --manifest-path rustpad/Cargo.toml`) on representative hardware. Do not fabricate or estimate numbers.
 
 ## Environment
 
 - Hardware / CPU / RAM: `TBD`
 - Storage (NVMe / SSD / HDD): `TBD`
 - Windows 11 build: `TBD`
-- WebView2 version: `TBD`
+- Desktop backend: `Pure Rust (Slint, zero WebView2)`
 - Rustpad commit / version: `TBD`
 
 ## Test Matrix

@@ -29,17 +29,17 @@
 
     <!-- Minimal inline metadata strip -->
     <g transform="translate(2, 174)" font-family="JetBrains Mono, Cascadia Code, Consolas, monospace" font-size="13" fill="#c7c9ce">
-      <rect x="0" y="0" width="96" height="30" rx="6" fill="#202124" stroke="#32343a"/>
-      <text x="48" y="20" text-anchor="middle" fill="#d97757">Tauri 2</text>
+      <rect x="0" y="0" width="76" height="30" rx="6" fill="#202124" stroke="#32343a"/>
+      <text x="38" y="20" text-anchor="middle" fill="#d97757">Rust</text>
 
-      <rect x="108" y="0" width="76" height="30" rx="6" fill="#202124" stroke="#32343a"/>
-      <text x="146" y="20" text-anchor="middle">Rust</text>
+      <rect x="88" y="0" width="78" height="30" rx="6" fill="#202124" stroke="#32343a"/>
+      <text x="127" y="20" text-anchor="middle">Slint</text>
 
-      <rect x="196" y="0" width="122" height="30" rx="6" fill="#202124" stroke="#32343a"/>
-      <text x="257" y="20" text-anchor="middle">CodeMirror 6</text>
+      <rect x="178" y="0" width="122" height="30" rx="6" fill="#202124" stroke="#32343a"/>
+      <text x="239" y="20" text-anchor="middle">Zero WebView2</text>
 
-      <rect x="330" y="0" width="112" height="30" rx="6" fill="#202124" stroke="#32343a"/>
-      <text x="386" y="20" text-anchor="middle">Windows 11</text>
+      <rect x="312" y="0" width="112" height="30" rx="6" fill="#202124" stroke="#32343a"/>
+      <text x="368" y="20" text-anchor="middle">Windows 11</text>
     </g>
   </g>
 

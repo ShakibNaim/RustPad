@@ -1,6 +1,6 @@
-# WebView2 Keyboard Shortcut Verification Matrix
+# Legacy WebView2 Keyboard Shortcut Matrix (`src-tauri/`)
 
-Run against the **native Windows 11 Tauri 2 build** (menus closed AND menus open). Every shortcut marked **W2** must call `preventDefault()` before WebView2 processes its browser default.
+> **Note:** The primary Windows 11 release is **`rustpad/`** (pure Rust + Slint, zero WebView2). Use this matrix only when testing the legacy `src-tauri/` / WebView2 reference build. Every shortcut marked **Yes** must call `preventDefault()` before WebView2 processes its browser default.
 
 | Chord | Action | WebView2 Reserved | Menus Closed | Menus Open | Notes |
 | --- | --- | --- | --- | --- | --- |

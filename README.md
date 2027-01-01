@@ -7,11 +7,11 @@
 # <span style="color:#d97757;">Rust</span>pad
 
 **A fast, quiet, bloat-free, 100% AI-free dark-mode Windows 11 Notepad alternative.**  
-Powered by **Rust + Tauri 2 + React + TypeScript + CodeMirror 6**.
+Powered by **pure Rust + Slint + `ropey` + `syntect` + `pulldown-cmark`** (zero WebView2, zero Electron).
 
 ![Platform](https://img.shields.io/badge/Platform-Windows%2011%20x64-191a1e?style=flat-square&logo=windows11&logoColor=d97757)
-![Backend](https://img.shields.io/badge/Backend-Rust%20%2B%20Tauri%202-191a1e?style=flat-square&logo=rust&logoColor=d97757)
-![Editor](https://img.shields.io/badge/Editor-CodeMirror%206-191a1e?style=flat-square)
+![Backend](https://img.shields.io/badge/App-Pure%20Rust%20%2B%20Slint-191a1e?style=flat-square&logo=rust&logoColor=d97757)
+![WebView](https://img.shields.io/badge/WebView2%20%2F%20Electron-None-191a1e?style=flat-square)
 ![Privacy](https://img.shields.io/badge/Telemetry-Zero-191a1e?style=flat-square&color=7eb282)
 ![AI](https://img.shields.io/badge/AI%20%2F%20Copilot-None-191a1e?style=flat-square&color=d97757)
 [![Latest Release](https://img.shields.io/github/v/release/ShakibNaim/RustPad?style=flat-square&color=d97757&label=Release)](https://github.com/ShakibNaim/RustPad/releases/latest)
@@ -30,9 +30,21 @@ Windows 11 Notepad gained helpful features like tabs and Markdown—along with b
 
 - **Zero AI / Copilot** — no rewrite buttons, no chatbots, no cloud API calls
 - **Zero telemetry** — no analytics, no accounts, no ads, no tracking, 100% offline
-- **Zero Electron / Monaco bloat** — Tauri 2 uses Windows 11's built-in **WebView2** runtime and lightweight **CodeMirror 6** viewport rendering
+- **Zero WebView2 / Electron / Monaco bloat** — single-process pure-Rust Windows 11 desktop binary using **Slint**, **`ropey`**, **`syntect`**, and **`pulldown-cmark`**
 - **Graphite Mica Dark only** — `#191a1e` canvas, `#202124` chrome, `#d97757` subtle rust accents, no light mode
-- **Safe by design** — atomic temp-file saves with `sync_all`, crash-resistant monotonic recovery snapshots, ambiguous-encoding warnings, and least-privilege Rust filesystem access
+- **Safe by design** — atomic temp-file saves with `sync_all`, local crash recovery snapshots, ambiguous-encoding warnings, and strict per-user registry ownership ledger
+
+---
+
+## Which App Is the Primary Product?
+
+This repository contains three clear targets—**`rustpad/` is the shipped Windows 11 product**:
+
+| Directory | Status | Stack | Purpose |
+| :--- | :--- | :--- | :--- |
+| **`rustpad/`** | **Primary Product (v0.2.2)** | Pure Rust + Slint + `ropey` + `syntect` + `pulldown-cmark` + NSIS | Official Windows 11 desktop releases (`Rustpad_0.2.2_x64-setup.exe` & `Rustpad_0.2.2_x64-portable.exe`). Single-process, zero WebView2. |
+| **`src/`** | **Web Preview** | React + TypeScript + CodeMirror 6 | Interactive browser preview deployed to GitHub Pages (`npm run dev` / `npm run build`). |
+| **`src-tauri/`** | **Legacy Reference** | Tauri 2 + WebView2 | Earlier desktop generation kept for reference and compatibility tests. Not built for GitHub Releases. |
 
 ---
 
@@ -55,27 +67,22 @@ Windows 11 Notepad gained helpful features like tabs and Markdown—along with b
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────┐
-│              Tauri 2 Window (Windows 11 · System WebView2)           │
+│            Rustpad Desktop App (rustpad/ · Single Process)           │
 │  ┌────────────────────────────────────────────────────────────────┐  │
-│  │  React + TypeScript UI (Graphite Mica Dark)                    │  │
-│  │  Tab Strip · Menus · MD Bar · Find/Replace · Settings · About  │  │
-│  ├────────────────────────────────────────────────────────────────┤  │
-│  │  CodeMirror 6 Editor Engine                                    │  │
-│  │  Viewport rendering · Lazy 25 grammars · Processing budgets    │  │
-│  ├────────────────────────────────────────────────────────────────┤  │
-│  │  Typed Platform Bridge (Tauri IPC / Preview IndexedDB Adapter) │  │
+│  │  Slint UI (Graphite Mica Dark · Windows 11 Notepad layout)     │  │
+│  │  Tabs · File/Edit/View · MD Bar · Status Popovers · Settings   │  │
 │  └───────────────────────────┬────────────────────────────────────┘  │
-└──────────────────────────────┼───────────────────────────────────────┘
-                               │ Narrow typed commands + AllowedPaths
-                               ▼
-┌──────────────────────────────────────────────────────────────────────┐
-│                      Rust Core Backend (src-tauri)                   │
-│  file_io.rs (atomic temp/fsync/rollback) · encoding.rs (BOM/ANSI)    │
-│  recovery.rs (monotonic snapshots) · watcher.rs (open tabs only)     │
+│                              ▼                                       │
+│  ┌────────────────────────────────────────────────────────────────┐  │
+│  │  Pure-Rust Editor Engine                                       │  │
+│  │  editor.rs (ropey + syntect) · markdown.rs (pulldown-cmark)    │  │
+│  │  file_io.rs (atomic + .bak)  · encoding.rs (BOM/ANSI/EOL)      │  │
+│  │  search.rs (ReDoS guard)     · win_integration.rs (HKCU)       │  │
+│  └────────────────────────────────────────────────────────────────┘  │
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-> **Note:** **Rustpad v0.2.2** (`rustpad/`) is the authoritative pure-Rust Windows 11 desktop release featuring the Windows 11 Notepad & gen 1/2 interface, full-page Settings view, and zero WebView2 dependency. Running `npm run dev` launches the interactive browser preview using an IndexedDB / File System Access adapter.
+> **Note:** Running `npm run dev` launches the interactive browser preview (`src/`, IndexedDB / File System Access adapter). The shipped Windows 11 executables are built exclusively from **`rustpad/`** by [`.github/workflows/release.yml`](./.github/workflows/release.yml).
 
 ---
 
@@ -114,7 +121,7 @@ makensis.exe /INPUTCHARSET UTF8 /DVERSION=0.2.2 rustpad/installer/rustpad.nsi
 | `Ctrl++` / `Ctrl+-` / `Ctrl+0` | Zoom In / Out / Reset | `Ctrl+,` | Settings |
 | `Ctrl+B` / `Ctrl+I` | Bold / Italic (Markdown Raw) | `Ctrl+Z` / `Ctrl+Y` | Undo / Redo |
 
-See [`docs/SHORTCUT_TEST_MATRIX.md`](./docs/SHORTCUT_TEST_MATRIX.md) for the WebView2 interception test checklist.
+See [`docs/SHORTCUT_TEST_MATRIX.md`](./docs/SHORTCUT_TEST_MATRIX.md) for the legacy `src-tauri/` / WebView2 interception test checklist.
 
 ---
 
@@ -131,32 +138,26 @@ See [`docs/SHORTCUT_TEST_MATRIX.md`](./docs/SHORTCUT_TEST_MATRIX.md) for the Web
 ## Building & Signing for Windows 11 x64
 
 ### Prerequisites
-- **Node.js** 20+
-- **Rust** stable (`rustup`, MSVC target `x86_64-pc-windows-msvc`)
-- **Tauri CLI v2** (`cargo install tauri-cli --version "^2.0"`)
-- **WebView2 Runtime** (included on Windows 11)
+- **Rust** stable (`rustup`, MSVC target `x86_64-pc-windows-msvc`) — for the primary desktop app (`rustpad/`)
+- **NSIS** (`makensis.exe`) — for building the Windows 11 installer (`rustpad/installer/rustpad.nsi`)
+- **Node.js** 20+ — for the interactive web preview (`src/`) and core unit tests
 
 ### Local Development & Verification
 
 ```bash
-# Install frontend dependencies
+# Primary desktop app (pure Rust + Slint)
+cargo test --manifest-path rustpad/Cargo.toml
+cargo build --release --manifest-path rustpad/Cargo.toml
+makensis.exe /INPUTCHARSET UTF8 /DVERSION=0.2.2 rustpad/installer/rustpad.nsi
+
+# Web preview & shared core unit tests
 npm install
-
-# Run unit tests (encoding, EOL, recovery, regex safety, Unicode hex)
 npm run test:core
-
-# Typecheck & production frontend bundle
 npm run lint
 npm run build
-
-# Run Rust backend unit tests
-cargo test --manifest-path src-tauri/Cargo.toml
-
-# Build Windows 11 x64 NSIS installer
-cargo tauri build
 ```
 
-The installer is output to `src-tauri/target/release/bundle/nsis/`.
+The desktop executable is output to `rustpad/target/release/rustpad.exe`.
 
 ### Automated GitHub Actions Build & Optional Code Signing
 
@@ -196,4 +197,4 @@ Created by **Naibur Shakib**.
 
 ## License
 
-Apache-2.0
+[Apache-2.0](./LICENSE) — Copyright 2026-2027 Naibur Shakib.
