@@ -1,0 +1,36 @@
+[package]
+name = "rustpad-native"
+version = "0.2.0"
+description = "Standalone pure-Rust single-process Fluent Dark prototype for Rustpad (Slint + ropey + syntect + pulldown-cmark)"
+authors = ["Naibur Shakib"]
+license = "Apache-2.0"
+repository = "https://github.com/ShakibNaim/RustPad"
+homepage = "https://github.com/ShakibNaim/RustPad"
+edition = "2021"
+rust-version = "1.78"
+
+[dependencies]
+slint = { version = "1.9", features = ["backend-winit", "renderer-software", "renderer-femtovg"] }
+ropey = "1.6"
+syntect = "5.3"
+pulldown-cmark = "0.13"
+encoding_rs = "0.8"
+regex = "1"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+arboard = "3"
+rfd = "0.15"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"
+
+[build-dependencies]
+slint-build = "1.9"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "symbols"

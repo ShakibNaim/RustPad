@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased] — WebView2 Memory Trim & Pure-Rust Native Preview
+
+### Added
+- **Standalone Pure-Rust Prototype (`rustpad-native/`)** — separate single-process desktop preview built with **Slint (`fluent-dark`) + `ropey` + `syntect` + `pulldown-cmark`**, supporting all 25 languages, native Markdown formatting/preview, `UTF-8`/`UTF-8 BOM`/`UTF-16 LE`/`ANSI` encodings, `CRLF`/`LF`/`CR` line endings, Find/Replace with ReDoS guard, atomic `.rustpad.bak` saves, and local session recovery without spawning WebView2 child processes.
+- **Native Prototype GitHub Actions Workflow (`.github/workflows/native-preview.yml`)** — tests and compiles `RustpadNative_0.2.0_x64-portable.exe` + `SHA256SUMS.txt` as a standalone workflow artifact without affecting v0.2.0 releases.
+
+### Changed
+- **Safe WebView2 Overhead Trim (`src-tauri/tauri.conf.json`)** — added conservative `additionalBrowserArgs` to disable background networking, built-in WebOOUI/PDF extensions, SmartScreen overhead, Translate, MediaRouter, and optimize V8 heap size while keeping hardware rendering intact for **Rustpad v0.2.0**.
+
+---
+
 ## [0.2.0] — Windows 11 Native Desktop Integration
 
 ### Added

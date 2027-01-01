@@ -1,0 +1,61 @@
+name: Build Native Prototype Preview
+
+on:
+  push:
+    paths:
+      - 'rustpad-native/**'
+      - '.github/workflows/native-preview.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-native-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rustpad-native
+
+      - name: Run native Rust unit tests
+        run: cargo test --manifest-path rustpad-native/Cargo.toml
+
+      - name: Build single-process Windows x64 prototype
+        run: cargo build --release --manifest-path rustpad-native/Cargo.toml --target x86_64-pc-windows-msvc
+
+      - name: Package portable executable & SHA-256 checksum
+        shell: pwsh
+        run: |
+          $outDir = "native-assets"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+
+          $srcExe = "rustpad-native/target/x86_64-pc-windows-msvc/release/rustpad-native.exe"
+          if (-not (Test-Path $srcExe)) {
+            throw "Native prototype binary not found at $srcExe"
+          }
+
+          $dstName = "RustpadNative_0.2.0_x64-portable.exe"
+          $dstPath = Join-Path $outDir $dstName
+          Copy-Item $srcExe $dstPath -Force
+
+          $hash = (Get-FileHash -Path $dstPath -Algorithm SHA256).Hash.ToLower()
+          $sizeMb = [Math]::Round((Get-Item $dstPath).Length / 1MB, 2)
+          "$hash  $dstName" | Out-File -FilePath (Join-Path $outDir "SHA256SUMS.txt") -Encoding ascii
+          Write-Host "Built $dstName ($sizeMb MB) SHA-256: $hash"
+
+      - name: Upload portable native prototype artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RustpadNative-0.2.0-windows-x64
+          path: native-assets/*
+          retention-days: 30

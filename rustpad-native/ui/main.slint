@@ -1,0 +1,888 @@
+import { Button, CheckBox, LineEdit, ScrollView } from "std-widgets.slint";
+
+export struct TabItemData {
+    title: string,
+    dirty: bool,
+    active: bool,
+    read_only: bool,
+}
+
+export struct SpanData {
+    text: string,
+    fg: color,
+}
+
+export struct LineRowData {
+    line_number: int,
+    is_current: bool,
+    has_cursor: bool,
+    cursor_prefix: string,
+    has_selection: bool,
+    sel_start_prefix: string,
+    sel_end_prefix: string,
+    spans: [SpanData],
+}
+
+export struct MarkdownBlockData {
+    kind: string, // "h1" | "h2" | "h3" | "p" | "li" | "quote" | "code" | "rule"
+    text: string,
+    meta: string,
+}
+
+export component MainWindow inherits Window {
+    title: root.window_title;
+    width: 1160px;
+    height: 760px;
+    min-width: 560px;
+    min-height: 400px;
+    background: #191a1e;
+    default-font-family: "Segoe UI Variable";
+    forward-focus: editor_focus;
+
+    // ─── State bound from Rust ───────────────────────────────────────────────
+    in-out property <string> window_title: "Untitled.txt — Rustpad Native";
+    in-out property <[TabItemData]> tabs: [];
+    in-out property <[LineRowData]> visible_lines: [];
+    in-out property <[MarkdownBlockData]> markdown_blocks: [];
+
+    in-out property <int> total_lines: 1;
+    in-out property <int> scroll_top_line: 0;
+    in-out property <int> cursor_line: 1;
+    in-out property <int> cursor_col: 1;
+    in-out property <int> char_count: 0;
+    in-out property <int> editor_font_size: 14;
+    in-out property <string> editor_font_family: "Cascadia Mono";
+    in-out property <bool> show_line_numbers: false;
+    in-out property <bool> word_wrap: false;
+    in-out property <bool> is_markdown_tab: false;
+    in-out property <bool> markdown_preview_mode: false;
+    in-out property <bool> ambiguous_encoding_banner: false;
+    in-out property <bool> read_only: false;
+
+    in-out property <string> language_label: "Plain Text";
+    in-out property <string> encoding_label: "UTF-8";
+    in-out property <string> line_ending_label: "CRLF";
+    in-out property <string> toast_text: "";
+    in-out property <bool> toast_error: false;
+
+    // Overlays
+    in-out property <bool> find_open: false;
+    in-out property <bool> replace_open: false;
+    in-out property <string> find_query: "";
+    in-out property <string> replace_query: "";
+    in-out property <string> find_status: "";
+    in-out property <bool> find_match_case: false;
+    in-out property <bool> find_whole_word: false;
+    in-out property <bool> find_regex: false;
+
+    in-out property <bool> goto_open: false;
+    in-out property <string> goto_input: "";
+
+    in-out property <bool> settings_open: false;
+    in-out property <string> win_status_summary: "";
+    in-out property <bool> caret_blink_on: true;
+
+    // ─── Callbacks into Rust ─────────────────────────────────────────────────
+    callback new_tab();
+    callback open_file();
+    callback save_file();
+    callback save_file_as();
+    callback select_tab(int);
+    callback close_tab(int);
+    callback cycle_language();
+    callback cycle_encoding();
+    callback cycle_line_ending();
+    callback toggle_line_numbers();
+    callback toggle_word_wrap();
+    callback toggle_markdown_preview();
+    callback format_markdown(string);
+
+    callback editor_key_pressed(string, string, bool, bool, bool) -> bool;
+    callback editor_click_at(float, float);
+    callback editor_scroll_lines(int);
+    callback undo_edit();
+    callback redo_edit();
+
+    callback open_find(bool);
+    callback close_find();
+    callback find_query_changed(string);
+    callback find_next();
+    callback find_prev();
+    callback replace_one();
+    callback replace_all();
+    callback toggle_find_case();
+    callback toggle_find_word();
+    callback toggle_find_regex();
+
+    callback open_goto();
+    callback close_goto();
+    callback submit_goto(string);
+
+    callback open_settings();
+    callback close_settings();
+    callback change_font_size(int);
+    callback open_windows_default_apps();
+    callback dismiss_toast();
+
+    caret_timer := Timer {
+        interval: 530ms;
+        running: !root.find_open && !root.goto_open && !root.settings_open && !root.markdown_preview_mode;
+        triggered => {
+            root.caret_blink_on = !root.caret_blink_on;
+        }
+    }
+
+    // Approximate character cell width measurer for mouse click hit-testing
+    char_probe := Text {
+        visible: false;
+        text: "0000000000";
+        font-family: root.editor_font_family;
+        font-size: root.editor_font_size * 1px;
+    }
+
+    property <length> line_height: (root.editor_font_size + 8) * 1px;
+    property <float> avg_char_px: max(6.0, (char_probe.preferred-width / 1px) / 10.0);
+
+    VerticalLayout {
+        spacing: 0px;
+        padding: 0px;
+
+        // ─── Top Bar: Wordmark + Tabs + Quick Actions ────────────────────────
+        Rectangle {
+            height: 40px;
+            background: #202124;
+
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 10px;
+                spacing: 8px;
+
+                // Wordmark: Rust (orange) + pad (white)
+                HorizontalLayout {
+                    spacing: 0px;
+                    alignment: center;
+                    Text {
+                        text: "Rust";
+                        color: #d97757;
+                        font-size: 15px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: "pad";
+                        color: #f0f0f2;
+                        font-size: 15px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                }
+
+                // Tab Strip
+                ScrollView {
+                    horizontal-stretch: 1;
+                    height: 36px;
+
+                    HorizontalLayout {
+                        spacing: 4px;
+                        padding-top: 5px;
+                        padding-bottom: 3px;
+
+                        for tab[idx] in root.tabs : Rectangle {
+                            height: 28px;
+                            min-width: 112px;
+                            max-width: 210px;
+                            border-radius: 6px;
+                            background: tab.active ? #191a1e : (tab_ta.has-hover ? #282a30 : transparent);
+                            border-width: tab.active ? 1px : 0px;
+                            border-color: #2f3136;
+
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 6px;
+                                spacing: 6px;
+
+                                tab_ta := TouchArea {
+                                    horizontal-stretch: 1;
+                                    clicked => {
+                                        root.select_tab(idx);
+                                        editor_focus.focus();
+                                    }
+
+                                    HorizontalLayout {
+                                        spacing: 5px;
+                                        if tab.dirty : Rectangle {
+                                            width: 6px;
+                                            height: 6px;
+                                            y: (parent.height - self.height) / 2;
+                                            border-radius: 3px;
+                                            background: #d97757;
+                                        }
+                                        Text {
+                                            text: tab.title;
+                                            color: tab.active ? #f0f0f2 : #9aa0a6;
+                                            font-size: 12px;
+                                            vertical-alignment: center;
+                                            overflow: elide;
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    width: 18px;
+                                    height: 18px;
+                                    y: (parent.height - self.height) / 2;
+                                    border-radius: 4px;
+                                    background: close_ta.has-hover ? #343740 : transparent;
+
+                                    close_ta := TouchArea {
+                                        clicked => {
+                                            root.close_tab(idx);
+                                            editor_focus.focus();
+                                        }
+                                    }
+
+                                    Text {
+                                        text: "×";
+                                        color: #9aa0a6;
+                                        font-size: 13px;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+
+                        // "+" New Tab button
+                        Rectangle {
+                            width: 28px;
+                            height: 28px;
+                            border-radius: 6px;
+                            background: new_tab_ta.has-hover ? #2b2d34 : transparent;
+                            new_tab_ta := TouchArea {
+                                clicked => {
+                                    root.new_tab();
+                                    editor_focus.focus();
+                                }
+                            }
+                            Text {
+                                text: "+";
+                                color: #f0f0f2;
+                                font-size: 16px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+
+                // Right Command Strip (compact, zero clutter)
+                HorizontalLayout {
+                    spacing: 4px;
+                    padding-top: 6px;
+                    padding-bottom: 6px;
+
+                    Button { text: "Open"; clicked => { root.open_file(); editor_focus.focus(); } }
+                    Button { text: "Save"; clicked => { root.save_file(); editor_focus.focus(); } }
+                    Button { text: "Find"; clicked => { root.open_find(false); } }
+                    Button { text: "Settings"; clicked => { root.open_settings(); } }
+                }
+            }
+        }
+
+        // Bottom hairline under header
+        Rectangle { height: 1px; background: #2f3136; }
+
+        // ─── Context-Sensitive Markdown Bar (ONLY on Markdown tabs) ─────────
+        if root.is_markdown_tab : Rectangle {
+            height: 36px;
+            background: #1d1e22;
+
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                padding-top: 4px;
+                padding-bottom: 4px;
+                spacing: 6px;
+
+                Button { text: "B"; enabled: !root.markdown_preview_mode; clicked => { root.format_markdown("bold"); editor_focus.focus(); } }
+                Button { text: "I"; enabled: !root.markdown_preview_mode; clicked => { root.format_markdown("italic"); editor_focus.focus(); } }
+                Button { text: "H1"; enabled: !root.markdown_preview_mode; clicked => { root.format_markdown("h1"); editor_focus.focus(); } }
+                Button { text: "Code"; enabled: !root.markdown_preview_mode; clicked => { root.format_markdown("code"); editor_focus.focus(); } }
+                Button { text: "List"; enabled: !root.markdown_preview_mode; clicked => { root.format_markdown("list"); editor_focus.focus(); } }
+                Button { text: "Link"; enabled: !root.markdown_preview_mode; clicked => { root.format_markdown("link"); editor_focus.focus(); } }
+
+                Rectangle { horizontal-stretch: 1; }
+
+                Button {
+                    text: root.markdown_preview_mode ? "Raw Source" : "Formatted Preview";
+                    clicked => { root.toggle_markdown_preview(); }
+                }
+            }
+        }
+        if root.is_markdown_tab : Rectangle { height: 1px; background: #2f3136; }
+
+        // ─── Ambiguous Legacy Encoding Warning Banner ───────────────────────
+        if root.ambiguous_encoding_banner : Rectangle {
+            height: 32px;
+            background: #2b221e;
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                spacing: 10px;
+                Text {
+                    text: "Legacy ANSI encoding guessed (ambiguous bytes). Verify characters or switch encoding before saving.";
+                    color: #f0c2a8;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Button { text: "Switch Encoding"; clicked => { root.cycle_encoding(); } }
+            }
+        }
+
+        // ─── Main Workspace (Editor Canvas OR Markdown Preview) ──────────────
+        Rectangle {
+            vertical-stretch: 1;
+            background: #191a1e;
+            clip: true;
+
+            editor_focus := FocusScope {
+                width: 100%;
+                height: 100%;
+
+                key-pressed(event) => {
+                    if (root.markdown_preview_mode || root.find_open || root.goto_open || root.settings_open) {
+                        return reject;
+                    }
+                    root.caret_blink_on = true;
+                    if (event.text == Key.BackSpace) {
+                        return root.editor_key_pressed("backspace", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                    }
+                    if (event.text == Key.Delete) {
+                        return root.editor_key_pressed("delete", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                    }
+                    if (event.text == Key.Return) {
+                        return root.editor_key_pressed("return", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                    }
+                    if (event.text == Key.Tab) {
+                        return root.editor_key_pressed("tab", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                    }
+                    if (event.text == Key.Escape) {
+                        return root.editor_key_pressed("escape", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                    }
+                    if (event.text == Key.LeftArrow) {
+                        return root.editor_key_pressed("left", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                    }
+                    if (event.text == Key.RightArrow) {
+                        return root.editor_key_pressed("right", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                    }
+                    if (event.text == Key.UpArrow) {
+                        return root.editor_key_pressed("up", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                    }
+                    if (event.text == Key.DownArrow) {
+                        return root.editor_key_pressed("down", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                    }
+                    if (event.text == Key.Home) {
+                        return root.editor_key_pressed("home", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                    }
+                    if (event.text == Key.End) {
+                        return root.editor_key_pressed("end", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                    }
+                    if (event.text == Key.PageUp) {
+                        return root.editor_key_pressed("pageup", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                    }
+                    if (event.text == Key.PageDown) {
+                        return root.editor_key_pressed("pagedown", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                    }
+                    return root.editor_key_pressed("char", event.text, event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                }
+
+                if !root.markdown_preview_mode : Rectangle {
+                    width: 100%;
+                    height: 100%;
+
+                    TouchArea {
+                        width: 100%;
+                        height: 100%;
+
+                        scroll-event(event) => {
+                            if (event.delta-y > 0px) {
+                                root.editor_scroll_lines(-3);
+                            } else if (event.delta-y < 0px) {
+                                root.editor_scroll_lines(3);
+                            }
+                            return accept;
+                        }
+
+                        clicked => {
+                            editor_focus.focus();
+                            root.caret_blink_on = true;
+                            root.editor_click_at(
+                                max(0.0, (self.mouse-y - 8px) / root.line_height),
+                                max(0.0, ((self.mouse-x / 1px) - (root.show_line_numbers ? 66.0 : 18.0)) / root.avg_char_px)
+                            );
+                        }
+                    }
+
+                    // Virtualized visible line rows
+                    VerticalLayout {
+                        padding-top: 8px;
+                        padding-left: 0px;
+                        padding-right: 12px;
+                        spacing: 0px;
+                        alignment: start;
+
+                        for row in root.visible_lines : Rectangle {
+                            height: root.line_height;
+                            background: row.is_current ? #202124 : transparent;
+
+                            // Hidden pixel-exact Slint width measurers for caret & selection on active rows
+                            caret_measure := Text {
+                                visible: false;
+                                text: row.cursor_prefix;
+                                font-family: root.editor_font_family;
+                                font-size: root.editor_font_size * 1px;
+                            }
+                            sel_start_measure := Text {
+                                visible: false;
+                                text: row.sel_start_prefix;
+                                font-family: root.editor_font_family;
+                                font-size: root.editor_font_size * 1px;
+                            }
+                            sel_end_measure := Text {
+                                visible: false;
+                                text: row.sel_end_prefix;
+                                font-family: root.editor_font_family;
+                                font-size: root.editor_font_size * 1px;
+                            }
+
+                            property <length> text_origin_x: root.show_line_numbers ? 66px : 18px;
+
+                            // Optional line-number gutter
+                            if root.show_line_numbers : Text {
+                                x: 8px;
+                                width: 46px;
+                                height: parent.height;
+                                text: row.line_number;
+                                color: row.is_current ? #f0f0f2 : #636770;
+                                font-family: root.editor_font_family;
+                                font-size: (root.editor_font_size - 1) * 1px;
+                                horizontal-alignment: right;
+                                vertical-alignment: center;
+                            }
+
+                            // Selection highlight rectangle
+                            if row.has_selection : Rectangle {
+                                x: text_origin_x + sel_start_measure.preferred-width;
+                                y: 1px;
+                                width: max(6px, sel_end_measure.preferred-width - sel_start_measure.preferred-width);
+                                height: parent.height - 2px;
+                                border-radius: 2px;
+                                background: #d9775744;
+                            }
+
+                            // Syntax-highlighted spans (HorizontalLayout keeps zero spacing, single monospace font)
+                            HorizontalLayout {
+                                x: text_origin_x;
+                                y: 0px;
+                                height: parent.height;
+                                spacing: 0px;
+                                padding: 0px;
+
+                                for sp in row.spans : Text {
+                                    text: sp.text;
+                                    color: sp.fg;
+                                    font-family: root.editor_font_family;
+                                    font-size: root.editor_font_size * 1px;
+                                    vertical-alignment: center;
+                                }
+                            }
+
+                            // Crisp blinking cursor bar
+                            if row.has_cursor && root.caret_blink_on && editor_focus.has-focus : Rectangle {
+                                x: text_origin_x + caret_measure.preferred-width;
+                                y: 2px;
+                                width: 2px;
+                                height: parent.height - 4px;
+                                background: #d97757;
+                            }
+                        }
+                    }
+
+                    // Minimal vertical scroll indicator on far right
+                    if root.total_lines > 1 : Rectangle {
+                        x: parent.width - 8px;
+                        y: 4px;
+                        width: 4px;
+                        height: parent.height - 8px;
+                        border-radius: 2px;
+                        background: #23252a;
+
+                        Rectangle {
+                            width: 4px;
+                            border-radius: 2px;
+                            background: #4b4f58;
+                            height: max(24px, parent.height * min(1.0, 32.0 / max(1.0, root.total_lines * 1.0)));
+                            y: (parent.height - self.height) * min(1.0, (root.scroll_top_line * 1.0) / max(1.0, (root.total_lines - 1) * 1.0));
+                        }
+                    }
+                }
+            }
+
+            // ─── Safe Native Markdown Preview (pulldown-cmark blocks) ────────
+            if root.markdown_preview_mode : ScrollView {
+                width: 100%;
+                height: 100%;
+
+                VerticalLayout {
+                    padding: 28px;
+                    spacing: 12px;
+                    alignment: start;
+
+                    for blk in root.markdown_blocks : VerticalLayout {
+                        if blk.kind == "h1" : Text {
+                            text: blk.text;
+                            color: #f0f0f2;
+                            font-size: 26px;
+                            font-weight: 700;
+                            wrap: word-wrap;
+                        }
+                        if blk.kind == "h2" : Text {
+                            text: blk.text;
+                            color: #f0f0f2;
+                            font-size: 20px;
+                            font-weight: 700;
+                            wrap: word-wrap;
+                        }
+                        if blk.kind == "h3" : Text {
+                            text: blk.text;
+                            color: #d97757;
+                            font-size: 16px;
+                            font-weight: 600;
+                            wrap: word-wrap;
+                        }
+                        if blk.kind == "p" : Text {
+                            text: blk.text;
+                            color: #d8dae0;
+                            font-size: 14px;
+                            wrap: word-wrap;
+                        }
+                        if blk.kind == "li" : HorizontalLayout {
+                            spacing: 8px;
+                            Text { text: blk.meta; color: #d97757; font-size: 14px; font-weight: 600; }
+                            Text { text: blk.text; color: #d8dae0; font-size: 14px; wrap: word-wrap; horizontal-stretch: 1; }
+                        }
+                        if blk.kind == "quote" : Rectangle {
+                            background: #202124;
+                            border-radius: 6px;
+                            HorizontalLayout {
+                                padding: 10px;
+                                spacing: 10px;
+                                Rectangle { width: 3px; background: #d97757; border-radius: 2px; }
+                                Text { text: blk.text; color: #b5bac2; font-size: 14px; wrap: word-wrap; horizontal-stretch: 1; }
+                            }
+                        }
+                        if blk.kind == "code" : Rectangle {
+                            background: #141518;
+                            border-width: 1px;
+                            border-color: #2f3136;
+                            border-radius: 6px;
+                            VerticalLayout {
+                                padding: 12px;
+                                spacing: 4px;
+                                if blk.meta != "" : Text {
+                                    text: blk.meta;
+                                    color: #9aa0a6;
+                                    font-size: 11px;
+                                }
+                                Text {
+                                    text: blk.text;
+                                    color: #f0f0f2;
+                                    font-family: root.editor_font_family;
+                                    font-size: 13px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                        if blk.kind == "rule" : Rectangle {
+                            height: 1px;
+                            background: #2f3136;
+                        }
+                    }
+                }
+            }
+
+            // ─── Docked Top-Right Find & Replace Overlay ─────────────────────
+            if root.find_open : Rectangle {
+                x: parent.width - 420px;
+                y: 12px;
+                width: 404px;
+                background: #202124;
+                border-width: 1px;
+                border-color: #2f3136;
+                border-radius: 8px;
+
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 8px;
+
+                    HorizontalLayout {
+                        spacing: 6px;
+                        LineEdit {
+                            horizontal-stretch: 1;
+                            text: root.find_query;
+                            placeholder-text: "Find...";
+                            edited(val) => {
+                                root.find_query = val;
+                                root.find_query_changed(val);
+                            }
+                            accepted => { root.find_next(); }
+                        }
+                        Button { text: "Prev"; clicked => { root.find_prev(); } }
+                        Button { text: "Next"; clicked => { root.find_next(); } }
+                        Button { text: "×"; clicked => { root.close_find(); editor_focus.focus(); } }
+                    }
+
+                    if root.replace_open : HorizontalLayout {
+                        spacing: 6px;
+                        LineEdit {
+                            horizontal-stretch: 1;
+                            text: root.replace_query;
+                            placeholder-text: "Replace with...";
+                            edited(val) => { root.replace_query = val; }
+                        }
+                        Button { text: "Replace"; clicked => { root.replace_one(); } }
+                        Button { text: "All"; clicked => { root.replace_all(); } }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        CheckBox { text: "Aa"; checked: root.find_match_case; toggled => { root.toggle_find_case(); } }
+                        CheckBox { text: "Word"; checked: root.find_whole_word; toggled => { root.toggle_find_word(); } }
+                        CheckBox { text: "Regex"; checked: root.find_regex; toggled => { root.toggle_find_regex(); } }
+                        Text {
+                            text: root.find_status;
+                            color: #9aa0a6;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                    }
+                }
+            }
+
+            // ─── Go To Line Overlay (Ctrl+G) ──────────────────────────────────
+            if root.goto_open : Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: 24px;
+                width: 300px;
+                background: #202124;
+                border-width: 1px;
+                border-color: #2f3136;
+                border-radius: 8px;
+
+                HorizontalLayout {
+                    padding: 12px;
+                    spacing: 8px;
+                    LineEdit {
+                        horizontal-stretch: 1;
+                        text: root.goto_input;
+                        placeholder-text: "Go to line (1..N)";
+                        edited(v) => { root.goto_input = v; }
+                        accepted => { root.submit_goto(root.goto_input); editor_focus.focus(); }
+                    }
+                    Button { text: "Go"; clicked => { root.submit_goto(root.goto_input); editor_focus.focus(); } }
+                    Button { text: "×"; clicked => { root.close_goto(); editor_focus.focus(); } }
+                }
+            }
+
+            // ─── Non-Blocking Toast Feedback ─────────────────────────────────
+            if root.toast_text != "" : Rectangle {
+                x: (parent.width - min(520px, parent.width - 32px)) / 2;
+                y: parent.height - 52px;
+                width: min(520px, parent.width - 32px);
+                height: 36px;
+                border-radius: 6px;
+                background: root.toast_error ? #382022 : #222824;
+                border-width: 1px;
+                border-color: root.toast_error ? #964b4b : #3d5c46;
+
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 8px;
+                    spacing: 8px;
+                    Text {
+                        text: root.toast_text;
+                        color: #f0f0f2;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        overflow: elide;
+                    }
+                    Button { text: "OK"; clicked => { root.dismiss_toast(); } }
+                }
+            }
+
+            // ─── Settings & Diagnostics Modal ────────────────────────────────
+            if root.settings_open : Rectangle {
+                width: 100%;
+                height: 100%;
+                background: #00000088;
+
+                TouchArea {
+                    width: 100%;
+                    height: 100%;
+                    clicked => { root.close_settings(); editor_focus.focus(); }
+                }
+
+                Rectangle {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: min(540px, parent.width - 40px);
+                    height: min(460px, parent.height - 40px);
+                    background: #202124;
+                    border-width: 1px;
+                    border-color: #2f3136;
+                    border-radius: 8px;
+
+                    TouchArea { width: 100%; height: 100%; }
+
+                    VerticalLayout {
+                        padding: 20px;
+                        spacing: 14px;
+
+                        HorizontalLayout {
+                            Text {
+                                text: "Rustpad Native Settings";
+                                color: #f0f0f2;
+                                font-size: 16px;
+                                font-weight: 700;
+                                horizontal-stretch: 1;
+                                vertical-alignment: center;
+                            }
+                            Button { text: "Close"; clicked => { root.close_settings(); editor_focus.focus(); } }
+                        }
+
+                        Rectangle { height: 1px; background: #2f3136; }
+
+                        CheckBox {
+                            text: "Show Line Numbers for Active Tab";
+                            checked: root.show_line_numbers;
+                            toggled => { root.toggle_line_numbers(); }
+                        }
+                        CheckBox {
+                            text: "Word Wrap Preference";
+                            checked: root.word_wrap;
+                            toggled => { root.toggle_word_wrap(); }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 10px;
+                            Text { text: "Editor Font Size: " + root.editor_font_size + " px"; color: #f0f0f2; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1; }
+                            Button { text: "A-"; clicked => { root.change_font_size(-1); } }
+                            Button { text: "A+"; clicked => { root.change_font_size(1); } }
+                        }
+
+                        Rectangle { height: 1px; background: #2f3136; }
+
+                        Text {
+                            text: "Windows 11 Integration & Architecture";
+                            color: #d97757;
+                            font-size: 13px;
+                            font-weight: 600;
+                        }
+                        Text {
+                            text: root.win_status_summary;
+                            color: #9aa0a6;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Button { text: "Open Windows Default Apps"; clicked => { root.open_windows_default_apps(); } }
+                        }
+
+                        Rectangle { vertical-stretch: 1; }
+
+                        Text {
+                            text: "Rustpad Native Prototype v0.2.0 · Pure Rust + Slint Fluent Dark + ropey + syntect + pulldown-cmark · 100% offline, zero AI, zero telemetry, Auto-updater: Off.";
+                            color: #7c828d;
+                            font-size: 11px;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+
+        // ─── Bottom Status Bar (Windows 11 Notepad Parity) ───────────────────
+        Rectangle { height: 1px; background: #2f3136; }
+        Rectangle {
+            height: 28px;
+            background: #202124;
+
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 14px;
+
+                Text {
+                    text: "Ln " + root.cursor_line + ", Col " + root.cursor_col + " · " + root.char_count + " chars";
+                    color: #9aa0a6;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                }
+
+                if root.read_only : Text {
+                    text: "READ-ONLY";
+                    color: #d97757;
+                    font-size: 11px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+
+                Rectangle { horizontal-stretch: 1; }
+
+                TouchArea {
+                    width: 110px;
+                    clicked => { root.cycle_language(); editor_focus.focus(); }
+                    Text {
+                        text: root.language_label;
+                        color: #f0f0f2;
+                        font-size: 11px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+                TouchArea {
+                    width: 60px;
+                    clicked => { root.cycle_line_ending(); editor_focus.focus(); }
+                    Text {
+                        text: root.line_ending_label;
+                        color: #9aa0a6;
+                        font-size: 11px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+                TouchArea {
+                    width: 130px;
+                    clicked => { root.cycle_encoding(); editor_focus.focus(); }
+                    Text {
+                        text: root.encoding_label;
+                        color: #9aa0a6;
+                        font-size: 11px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+                Text {
+                    text: "Native (1 proc)";
+                    color: #7eb282;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}

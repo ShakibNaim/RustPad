@@ -19,7 +19,8 @@
         "minHeight": 360,
         "resizable": true,
         "backgroundColor": "#191a1e",
-        "theme": "Dark"
+        "theme": "Dark",
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Translate,OptimizationHints,MediaRouter --disable-background-networking --js-flags=--optimize-for-size"
       }
     ],
     "security": {
