@@ -455,6 +455,67 @@ export component MainWindow inherits Window {
     }
     property <float> avg_char_px: max(6.0, (char_probe.preferred-width / 1px) / 10.0);
 
+    // ─── Root Focus Scope (in scope for forward-focus & all overlays) ────────
+    editor_focus := FocusScope {
+        width: 100%;
+        height: 100%;
+
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                if (root.active_menu != "" || root.active_popover != "" || root.tab_menu_open) {
+                    root.active_menu = "";
+                    root.active_popover = "";
+                    root.tab_menu_open = false;
+                    return accept;
+                }
+                if (root.find_open) { root.close_find(); return accept; }
+                if (root.goto_open) { root.close_goto(); return accept; }
+                if (root.shortcuts_open) { root.shortcuts_open = false; return accept; }
+                if (root.confirm_close_open) { root.confirm_cancel_close(); return accept; }
+            }
+            if (root.markdown_preview_mode || root.find_open || root.goto_open || root.settings_open || root.shortcuts_open || root.confirm_close_open || root.active_menu != "" || root.active_popover != "" || root.tab_menu_open) {
+                return reject;
+            }
+            root.caret_blink_on = true;
+            if (event.text == Key.Backspace) {
+                return root.editor_key_pressed("backspace", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+            }
+            if (event.text == Key.Delete) {
+                return root.editor_key_pressed("delete", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+            }
+            if (event.text == Key.Return) {
+                return root.editor_key_pressed("return", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+            }
+            if (event.text == Key.Tab) {
+                return root.editor_key_pressed("tab", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+            }
+            if (event.text == Key.LeftArrow) {
+                return root.editor_key_pressed("left", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+            }
+            if (event.text == Key.RightArrow) {
+                return root.editor_key_pressed("right", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+            }
+            if (event.text == Key.UpArrow) {
+                return root.editor_key_pressed("up", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+            }
+            if (event.text == Key.DownArrow) {
+                return root.editor_key_pressed("down", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+            }
+            if (event.text == Key.Home) {
+                return root.editor_key_pressed("home", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+            }
+            if (event.text == Key.End) {
+                return root.editor_key_pressed("end", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+            }
+            if (event.text == Key.PageUp) {
+                return root.editor_key_pressed("pageup", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+            }
+            if (event.text == Key.PageDown) {
+                return root.editor_key_pressed("pagedown", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+            }
+            return root.editor_key_pressed("char", event.text, event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+        }
+
     // ─── Primary Vertical Shell ──────────────────────────────────────────────
     VerticalLayout {
         width: 100%;
@@ -833,67 +894,7 @@ export component MainWindow inherits Window {
                     background: #191a1e;
                     clip: true;
 
-                    editor_focus := FocusScope {
-                        width: 100%;
-                        height: 100%;
-
-                        key-pressed(event) => {
-                            if (event.text == Key.Escape) {
-                                if (root.active_menu != "" || root.active_popover != "" || root.tab_menu_open) {
-                                    root.active_menu = "";
-                                    root.active_popover = "";
-                                    root.tab_menu_open = false;
-                                    return accept;
-                                }
-                                if (root.find_open) { root.close_find(); return accept; }
-                                if (root.goto_open) { root.close_goto(); return accept; }
-                                if (root.shortcuts_open) { root.shortcuts_open = false; return accept; }
-                                if (root.confirm_close_open) { root.confirm_cancel_close(); return accept; }
-                            }
-                            if (root.markdown_preview_mode || root.find_open || root.goto_open || root.settings_open || root.shortcuts_open || root.confirm_close_open) {
-                                return reject;
-                            }
-                            root.caret_blink_on = true;
-                            if (event.text == Key.Backspace) {
-                                return root.editor_key_pressed("backspace", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                            }
-                            if (event.text == Key.Delete) {
-                                return root.editor_key_pressed("delete", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                            }
-                            if (event.text == Key.Return) {
-                                return root.editor_key_pressed("return", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                            }
-                            if (event.text == Key.Tab) {
-                                return root.editor_key_pressed("tab", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                            }
-                            if (event.text == Key.LeftArrow) {
-                                return root.editor_key_pressed("left", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                            }
-                            if (event.text == Key.RightArrow) {
-                                return root.editor_key_pressed("right", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                            }
-                            if (event.text == Key.UpArrow) {
-                                return root.editor_key_pressed("up", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                            }
-                            if (event.text == Key.DownArrow) {
-                                return root.editor_key_pressed("down", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                            }
-                            if (event.text == Key.Home) {
-                                return root.editor_key_pressed("home", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                            }
-                            if (event.text == Key.End) {
-                                return root.editor_key_pressed("end", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                            }
-                            if (event.text == Key.PageUp) {
-                                return root.editor_key_pressed("pageup", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                            }
-                            if (event.text == Key.PageDown) {
-                                return root.editor_key_pressed("pagedown", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                            }
-                            return root.editor_key_pressed("char", event.text, event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                        }
-
-                        if !root.markdown_preview_mode : Rectangle {
+                    if !root.markdown_preview_mode : Rectangle {
                             width: 100%;
                             height: 100%;
                             background: #191a1e;
@@ -1038,7 +1039,6 @@ export component MainWindow inherits Window {
                                 }
                             }
                         }
-                    }
 
                     // Safe Native Markdown Preview
                     if root.markdown_preview_mode : Rectangle {
@@ -2323,4 +2323,5 @@ export component MainWindow inherits Window {
             DarkPillButton { compact: true; label: "OK"; clicked => { root.dismiss_toast(); } }
         }
     }
+    } // end editor_focus FocusScope
 }
