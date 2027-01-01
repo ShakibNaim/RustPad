@@ -15,7 +15,7 @@ pub struct ExtensionSpec {
 }
 
 /// Canonical, single-source-of-truth extension & ProgID catalog covering all 25+ formats.
-/// Keep synchronized with `src-tauri/nsis/installer-hooks.nsh` and `src/editor/languages.ts`.
+/// Keep synchronized with `src/editor/languages.ts`.
 pub const SUPPORTED_EXTENSIONS: &[ExtensionSpec] = &[
     ExtensionSpec { ext: ".txt", progid: "Rustpad.txt", label: "Text Document" },
     ExtensionSpec { ext: ".text", progid: "Rustpad.txt", label: "Text Document" },
@@ -310,7 +310,7 @@ mod win_impl {
             .map_err(|e| format!("Failed to open {key_path}: {e}"))?;
         let val = RegValue {
             vtype: RegType::REG_NONE,
-            bytes: Vec::new().into(),
+            bytes: std::borrow::Cow::Borrowed(&[]),
         };
         k.set_raw_value(value_name, &val)
             .map_err(|e| format!("Failed to set {key_path}\\{value_name}: {e}"))?;
@@ -655,6 +655,7 @@ mod win_impl {
         let _ = hkcu.delete_subkey_all(APP_PATHS_KEY);
         let _ = hkcu.delete_subkey_all(CAPABILITIES_KEY);
         let _ = hkcu.delete_subkey_all(LEDGER_KEY);
+        let _ = hkcu.delete_subkey("Software\\Rustpad");
         for spec in SUPPORTED_EXTENSIONS {
             let _ = hkcu.delete_subkey_all(&format!("Software\\Classes\\{}", spec.progid));
         }

@@ -242,7 +242,7 @@ pub async fn take_launch_payload(
             errors.push(LaunchFileErrorDto {
                 path: display,
                 message: format!(
-                    "File is {mb:.1} MB on disk, exceeding Rustpad v0.2.0's 50 MB on-disk file limit."
+                    "File is {mb:.1} MB on disk, exceeding Rustpad's 50 MB on-disk file limit."
                 ),
             });
             continue;
