@@ -140,7 +140,7 @@ The installer is output to `src-tauri/target/release/bundle/nsis/`.
 
 ### Automated GitHub Actions Build & Optional Code Signing
 
-This repository includes [`.github/workflows/release.yml`](./.github/workflows/release.yml). Push a tag such as `v0.1.0` to build the Windows 11 x64 NSIS installer automatically on GitHub Actions.
+This repository includes [`.github/workflows/release.yml`](./.github/workflows/release.yml). Push a tag such as `v0.2.0` to build the Windows 11 x64 NSIS installer automatically on GitHub Actions.
 
 To **Authenticode-sign** the `.exe` and installer (never commit certificates or private keys to Git):
 
@@ -148,7 +148,7 @@ To **Authenticode-sign** the `.exe` and installer (never commit certificates or 
 2. Add these secrets under **GitHub Repository → Settings → Secrets and variables → Actions**:
    - `WINDOWS_CERTIFICATE` — Base64-encoded `.pfx` certificate
    - `WINDOWS_CERTIFICATE_PASSWORD` — Certificate password
-3. Push a release tag (`git tag v0.1.0 && git push origin v0.1.0`). The workflow builds, optionally signs when those secrets are configured, and uploads the installer to the draft GitHub Release.
+3. Push a release tag (`git tag v0.2.0 && git push origin v0.2.0`). The workflow builds, optionally signs when those secrets are configured, and uploads the installer to the draft GitHub Release.
 
 ### Live Web Preview (GitHub Pages) & Search Metadata
 

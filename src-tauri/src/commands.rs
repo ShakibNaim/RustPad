@@ -1,5 +1,7 @@
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
@@ -11,6 +13,129 @@ use crate::file_io::{
 };
 use crate::recovery::{delete_snapshot, list_snapshots, write_snapshot, RecoverySnapshotDto};
 use crate::watcher::WatcherRegistry;
+use crate::win_integration::{
+    self, WindowsIntegrationActionResultDto, WindowsIntegrationStatusDto,
+};
+
+const MAX_LAUNCH_FILES: usize = 16;
+
+#[derive(Debug, Clone, Serialize)]
+pub struct LaunchFileErrorDto {
+    pub path: String,
+    pub message: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct LaunchPayloadDto {
+    pub files: Vec<FileOpenDto>,
+    pub errors: Vec<LaunchFileErrorDto>,
+}
+
+#[derive(Debug, Default)]
+struct PendingLaunchQueue {
+    paths: Vec<PathBuf>,
+    errors: Vec<LaunchFileErrorDto>,
+}
+
+/// Race-free ordered queue holding OS launch arguments (both cold start and
+/// secondary single-instance invocations) until the editor finishes hydrating.
+pub struct LaunchArgsState {
+    queue: Mutex<PendingLaunchQueue>,
+    seeded_cold_start: Mutex<bool>,
+}
+
+impl LaunchArgsState {
+    pub fn new() -> Self {
+        Self {
+            queue: Mutex::new(PendingLaunchQueue::default()),
+            seeded_cold_start: Mutex::new(false),
+        }
+    }
+
+    pub fn enqueue_args(&self, args: Vec<String>) {
+        let mut q = match self.queue.lock() {
+            Ok(g) => g,
+            Err(_) => return,
+        };
+        let mut seen: HashSet<String> = q
+            .paths
+            .iter()
+            .map(|p| normalized_dedup_key(p))
+            .collect();
+
+        for raw in args {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() || trimmed.starts_with('-') {
+                continue;
+            }
+            if q.paths.len() >= MAX_LAUNCH_FILES {
+                q.errors.push(LaunchFileErrorDto {
+                    path: trimmed.to_string(),
+                    message: format!("Skipped opening more than {MAX_LAUNCH_FILES} files at once."),
+                });
+                break;
+            }
+            let p = PathBuf::from(trimmed);
+            // Resolve symlinks / reparse points to canonical target path before policy checks
+            match fs::canonicalize(&p) {
+                Ok(canonical) => {
+                    let key = normalized_dedup_key(&canonical);
+                    if seen.insert(key) {
+                        q.paths.push(canonical);
+                    }
+                }
+                Err(_) => {
+                    q.errors.push(LaunchFileErrorDto {
+                        path: trimmed.to_string(),
+                        message: "File was moved, deleted, or is inaccessible.".to_string(),
+                    });
+                }
+            }
+        }
+    }
+
+    pub fn seed_cold_start_once(&self) {
+        let should_seed = match self.seeded_cold_start.lock() {
+            Ok(mut seeded) => {
+                if *seeded {
+                    false
+                } else {
+                    *seeded = true;
+                    true
+                }
+            }
+            Err(_) => false,
+        };
+        if should_seed {
+            let args: Vec<String> = std::env::args_os()
+                .skip(1)
+                .map(|a| a.to_string_lossy().to_string())
+                .collect();
+            if !args.is_empty() {
+                self.enqueue_args(args);
+            }
+        }
+    }
+
+    fn drain(&self) -> PendingLaunchQueue {
+        match self.queue.lock() {
+            Ok(mut q) => std::mem::take(&mut *q),
+            Err(_) => PendingLaunchQueue::default(),
+        }
+    }
+}
+
+fn normalized_dedup_key(path: &Path) -> String {
+    let s = path.to_string_lossy().to_string();
+    #[cfg(windows)]
+    {
+        s.to_ascii_lowercase()
+    }
+    #[cfg(not(windows))]
+    {
+        s
+    }
+}
 
 #[derive(Debug, Serialize)]
 pub struct FileOpenDto {
@@ -74,6 +199,108 @@ fn sanitize_cache_key(tab_id: &str) -> Result<String, String> {
         return Err("Invalid path: invalid cache key".to_string());
     }
     Ok(tab_id.to_string())
+}
+
+/// Drains queued cold-start and secondary single-instance files in exact launch order.
+/// Applies symlink target canonicalization, unified 50 MB on-disk limit, and AllowedPaths.
+#[tauri::command]
+pub async fn take_launch_payload(
+    allowed: State<'_, AllowedPaths>,
+    launch_state: State<'_, LaunchArgsState>,
+) -> Result<LaunchPayloadDto, String> {
+    launch_state.seed_cold_start_once();
+    let drained = launch_state.drain();
+    let mut files = Vec::new();
+    let mut errors = drained.errors;
+
+    for canonical in drained.paths {
+        let raw_display = canonical.to_string_lossy().to_string();
+        let display = raw_display
+            .strip_prefix("\\\\?\\")
+            .unwrap_or(&raw_display)
+            .to_string();
+
+        let meta = match fs::metadata(&canonical) {
+            Ok(m) => m,
+            Err(_) => {
+                errors.push(LaunchFileErrorDto {
+                    path: display,
+                    message: "File was moved, deleted, or cannot be read.".to_string(),
+                });
+                continue;
+            }
+        };
+        if !meta.is_file() {
+            errors.push(LaunchFileErrorDto {
+                path: display,
+                message: "Cannot open a folder or special path in Rustpad.".to_string(),
+            });
+            continue;
+        }
+        if meta.len() > MAX_IPC_FILE_BYTES {
+            let mb = (meta.len() as f64) / (1024.0 * 1024.0);
+            errors.push(LaunchFileErrorDto {
+                path: display,
+                message: format!(
+                    "File is {mb:.1} MB on disk, exceeding Rustpad v0.2.0's 50 MB on-disk file limit."
+                ),
+            });
+            continue;
+        }
+        let Ok(enrolled) = allowed.allow(&canonical) else {
+            errors.push(LaunchFileErrorDto {
+                path: display,
+                message: "Access denied while opening file.".to_string(),
+            });
+            continue;
+        };
+        match read_file_bounded(&enrolled) {
+            Ok((raw_bytes, mtime_ms, read_only)) => {
+                let title = enrolled
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("Untitled.txt")
+                    .to_string();
+                files.push(FileOpenDto {
+                    title,
+                    file_path: enrolled.to_string_lossy().to_string(),
+                    raw_bytes,
+                    mtime_ms,
+                    read_only,
+                });
+            }
+            Err(err) => {
+                errors.push(LaunchFileErrorDto {
+                    path: display,
+                    message: err,
+                });
+            }
+        }
+    }
+
+    Ok(LaunchPayloadDto { files, errors })
+}
+
+#[tauri::command]
+pub fn get_windows_integration_status() -> WindowsIntegrationStatusDto {
+    win_integration::get_status()
+}
+
+#[tauri::command]
+pub fn repair_windows_integration(
+    confirm_portable_override: bool,
+) -> WindowsIntegrationActionResultDto {
+    win_integration::repair(confirm_portable_override)
+}
+
+#[tauri::command]
+pub fn remove_windows_integration() -> WindowsIntegrationActionResultDto {
+    win_integration::remove()
+}
+
+#[tauri::command]
+pub fn open_windows_default_apps() -> Result<(), String> {
+    win_integration::open_default_apps()
 }
 
 #[tauri::command]

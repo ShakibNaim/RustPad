@@ -659,6 +659,38 @@ export default function App() {
     }
   }, [bridge, openDecodedBytesAsTab, pushToast]);
 
+  // Drain cold-start and secondary single-instance launch files in exact order
+  useEffect(() => {
+    if (!hydrated || bridge.runtime !== 'tauri') return;
+    let cancelled = false;
+    const drainQueue = () => {
+      void bridge.takeLaunchPayload().then((payload) => {
+        if (cancelled) return;
+        for (const err of payload.errors) {
+          const shortName = err.path.split(/[\\/]/).pop() || err.path;
+          pushToast('warn', `Could not open ${shortName}`, err.message);
+        }
+        for (const file of payload.files) {
+          const targetKey = file.filePath?.toLowerCase();
+          const existing = targetKey
+            ? tabsRef.current.find((t) => t.filePath?.toLowerCase() === targetKey)
+            : undefined;
+          if (existing) {
+            handleSelectTab(existing.id);
+          } else {
+            openDecodedBytesAsTab(file);
+          }
+        }
+      });
+    };
+    drainQueue();
+    const unlisten = bridge.onLaunchQueueUpdated(drainQueue);
+    return () => {
+      cancelled = true;
+      unlisten();
+    };
+  }, [bridge, handleSelectTab, hydrated, openDecodedBytesAsTab, pushToast]);
+
   const handleOpenRecent = useCallback(
     async (entry: RecentFileEntry) => {
       const existing = tabsRef.current.find((t) => t.filePath === entry.filePath);
@@ -1255,10 +1287,11 @@ export default function App() {
     const MAX_DROP_BYTES = 50 * 1024 * 1024;
     for (const file of Array.from(e.dataTransfer.files)) {
       if (file.size > MAX_DROP_BYTES) {
+        const mb = (file.size / (1024 * 1024)).toFixed(1);
         pushToast(
           'error',
           `Cannot open ${file.name}`,
-          'File exceeds the 50 MB browser preview limit.'
+          `File is ${mb} MB on disk, exceeding Rustpad v0.2.0's 50 MB on-disk file limit.`
         );
         continue;
       }
@@ -1486,6 +1519,10 @@ export default function App() {
           <SettingsView
             settings={settings}
             runtime={bridge.runtime}
+            bridge={bridge}
+            onNotify={(kind, title, detail) =>
+              pushToast(kind === 'info' ? 'ok' : kind, title, detail)
+            }
             onUpdate={(patch) => setSettings((s) => ({ ...s, ...patch }))}
             onResetSettings={() => {
               setSettings({ ...DEFAULT_SETTINGS });

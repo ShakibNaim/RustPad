@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.2.0] — Windows 11 Native Desktop Integration
+
+### Added
+- **Windows 11 Open With & Default Apps Registration** — single canonical catalog covering all 25+ languages (66 file extensions) registered under `HKCU\Software\Classes\Applications\rustpad.exe\SupportedTypes`, `OpenWithProgids`, `App Paths` (`Win+R → rustpad`), and `Capabilities\FileAssociations` so Rustpad appears cleanly inside **Select an app to open this .txt file** and **Settings → Apps → Default apps** without hijacking existing `UserChoice` defaults.
+- **Restored `New → Text Document` & Classic Context Menu** — ownership-safe `.txt\ShellNew` restoration and right-click **Open with Rustpad** menu entry with custom Rustpad icon.
+- **Single-Instance Tab Routing** — secondary Explorer launches unminimize and focus the running Rustpad window, preserve multi-file launch order, queue requests until editor hydration completes, deduplicate canonical paths case-insensitively on Windows, resolve symlinks cleanly to target paths, and show clear error toasts for missing/locked/oversized files.
+- **Versioned, Crash-Safe Ownership Ledger** — transactional per-user registry ledger (`schema_version: 1`, `in_progress` flag, prior-value snapshots, external-edit restore guard) shared between NSIS hooks and Rust Settings actions. Strictly isolates **installer** vs. **portable** ownership so uninstalling the installer never deletes portable-owned registrations.
+- **Windows Integration Diagnostics (`Settings → Windows Integration`)** — live per-component status for App Capabilities, 25+ Open With extensions, right-click menu, **New → Text Document**, and Explorer launch readiness, plus **Open Windows Default Apps**, **Repair / Register** (with explicit confirmation in portable mode), and **Remove** actions.
+- **Branded NSIS Installer & Custom Fluent Icon** — transparent multi-resolution Windows 11 icon (`16×16`–`256×256`), Graphite Mica dark sidebar (`164×314` 24-bit BMP), header banner (`150×57` 24-bit BMP), explicit `installerIcon`, and clean per-user upgrade preservation.
+
+### Changed
+- **Unified 50 MB On-Disk File Policy** — explicitly defined and enforced consistently across File → Open, drag-and-drop, cold start, and secondary-instance launches with clear user feedback.
+- **Auto-Updater Explicitly Off** — surfaced inside **Settings → About** (`Version 0.2.0` · `Auto-updater: Off (offline only)`).
+
+### Safe Rollback / Downgrade Procedure
+User settings, open tabs, and recovery snapshots are stored separately from the install directory and remain untouched during upgrades and uninstalls. To roll back to `v0.1.0`, uninstall `Rustpad v0.2.0` (leaving user data intact), download and run `Rustpad_0.1.0_x64-setup.exe` from GitHub Releases, and launch Rustpad to reload your saved session.
+
+---
+
 ## [0.1.0] — Initial Windows 11 Release
 
 ### Added

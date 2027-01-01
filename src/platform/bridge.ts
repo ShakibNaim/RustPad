@@ -33,8 +33,49 @@ export interface ExternalCheckResult {
   rawBytes?: Uint8Array;
 }
 
+export interface LaunchFileError {
+  path: string;
+  message: string;
+}
+
+export interface LaunchPayload {
+  files: FileOpenResult[];
+  errors: LaunchFileError[];
+}
+
+export interface WindowsIntegrationStatus {
+  supported: boolean;
+  edition: 'installer' | 'portable' | 'non-windows';
+  ownerKind: string | null;
+  ownerExePath: string | null;
+  ownedByCurrentExe: boolean;
+  appRegistered: boolean;
+  openWithRegistered: boolean;
+  contextMenuRegistered: boolean;
+  newTextDocRegistered: boolean;
+  explorerLaunchReady: boolean;
+  registeredExtensionsCount: number;
+  supportedExtensions: string[];
+  ledgerInProgress: boolean;
+  ledgerSchemaValid: boolean;
+  autoUpdaterEnabled: boolean;
+  appVersion: string;
+}
+
+export interface WindowsIntegrationActionResult {
+  ok: boolean;
+  message: string;
+  status: WindowsIntegrationStatus;
+}
+
 export interface PlatformBridge {
   readonly runtime: 'tauri' | 'web-preview';
+  takeLaunchPayload(): Promise<LaunchPayload>;
+  onLaunchQueueUpdated(callback: () => void): () => void;
+  getWindowsIntegrationStatus(): Promise<WindowsIntegrationStatus>;
+  repairWindowsIntegration(confirmPortableOverride: boolean): Promise<WindowsIntegrationActionResult>;
+  removeWindowsIntegration(): Promise<WindowsIntegrationActionResult>;
+  openWindowsDefaultApps(): Promise<{ ok: boolean; message?: string }>;
   openFileDialog(): Promise<FileOperationResult<FileOpenResult[]>>;
   readFilePath(filePath: string): Promise<FileOperationResult<FileOpenResult>>;
   saveFile(payload: SavePayload): Promise<FileOperationResult<SaveSuccess>>;

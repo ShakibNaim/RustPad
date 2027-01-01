@@ -9,9 +9,14 @@ import type {
   StartupBehavior,
 } from '../../types.ts';
 
+import type { PlatformBridge } from '../../platform/bridge.ts';
+import { WindowsIntegrationSection } from './WindowsIntegrationSection.tsx';
+
 interface SettingsViewProps {
   settings: EditorSettings;
   runtime: 'tauri' | 'web-preview';
+  bridge: PlatformBridge;
+  onNotify: (kind: 'info' | 'warn' | 'error', title: string, detail?: string) => void;
   onUpdate: (patch: Partial<EditorSettings>) => void;
   onResetSettings: () => void;
   onClearSession: () => void;
@@ -88,11 +93,13 @@ function Toggle({
 }
 
 const SELECT_CLS =
-  'h-8 px-2.5 bg-[#191a1e] border border-[#34373e] focus:border-[#d97757] rounded text-xs text-[#e6e6e8] focus:outline-none';
+  'h-8 px-2.5 bg-[#191a1e] border border-[#34373e] focus:border-[#d97757] focus-visible:outline-2 focus-visible:outline-[#d97757] focus-visible:outline-offset-2 rounded text-xs text-[#e6e6e8] focus:outline-none';
 
 export function SettingsView({
   settings,
   runtime,
+  bridge,
+  onNotify,
   onUpdate,
   onResetSettings,
   onClearSession,
@@ -399,6 +406,9 @@ export function SettingsView({
           />
         </Section>
 
+        {/* Windows 11 desktop integration & diagnostics */}
+        <WindowsIntegrationSection bridge={bridge} onNotify={onNotify} />
+
         {/* Verification & reset */}
         <Section title="Data & Safety Verification">
           <Row
@@ -469,7 +479,12 @@ export function SettingsView({
               </span>
             }
             description="Lightweight, bloat-free, AI-free dark-mode Windows 11 Notepad alternative."
-            control={<span className="text-xs text-[#9b9da3] tabular-nums">Version 0.1.0</span>}
+            control={<span className="text-xs text-[#9b9da3] tabular-nums">Version 0.2.0</span>}
+          />
+          <Row
+            label="Auto-updater"
+            description="Updates are never fetched in the background. Download new releases manually from GitHub."
+            control={<span className="text-xs text-[#9b9da3]">Off (offline only)</span>}
           />
           <Row
             label="Created by"
