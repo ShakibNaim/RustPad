@@ -40,7 +40,7 @@ export component MainWindow inherits Window {
     forward-focus: editor_focus;
 
     // ─── State bound from Rust ───────────────────────────────────────────────
-    in-out property <string> window_title: "Untitled.txt — Rustpad Native";
+    in-out property <string> window_title: "Untitled.txt — Rustpad";
     in-out property <[TabItemData]> tabs: [];
     in-out property <[LineRowData]> visible_lines: [];
     in-out property <[MarkdownBlockData]> markdown_blocks: [];
@@ -756,7 +756,7 @@ export component MainWindow inherits Window {
 
                         HorizontalLayout {
                             Text {
-                                text: "Rustpad Native Settings";
+                                text: "Rustpad Settings";
                                 color: #f0f0f2;
                                 font-size: 16px;
                                 font-weight: 700;
@@ -810,7 +810,7 @@ export component MainWindow inherits Window {
                         Rectangle { vertical-stretch: 1; }
 
                         Text {
-                            text: "Rustpad Native v0.2.1 · Pure Rust + Slint Fluent Dark + ropey + syntect + pulldown-cmark · 100% offline, zero AI, zero telemetry, Auto-updater: Off.";
+                            text: "Rustpad v0.2.1 · 100% offline, zero AI, zero telemetry, Auto-updater: Off.";
                             color: #7c828d;
                             font-size: 11px;
                             wrap: TextWrap.word-wrap;
@@ -880,12 +880,6 @@ export component MainWindow inherits Window {
                         horizontal-alignment: center;
                         vertical-alignment: center;
                     }
-                }
-                Text {
-                    text: "Native (1 proc)";
-                    color: #7eb282;
-                    font-size: 11px;
-                    vertical-alignment: center;
                 }
             }
         }

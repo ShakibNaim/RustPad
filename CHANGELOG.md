@@ -1,13 +1,14 @@
 # Changelog
 
-## [0.2.1] — Single-Process Pure-Rust Windows 11 Release
+## [0.2.1] — Windows 11 Release
 
 ### Added
-- **Pure-Rust Single-Process Edition (`rustpad-native/`)** — standalone Slint Fluent Dark editor (`ropey`, `syntect` 25 languages, native `pulldown-cmark` Markdown preview, exact `UTF-8`/`UTF-8 BOM`/`UTF-16 LE`/`ANSI` encodings, `CRLF`/`LF`/`CR` line endings, Find/Replace with ReDoS guard, atomic `.rustpad.bak` saves, and local session recovery) with zero WebView2 child processes.
-- **Full Windows 11 Installer & Shell Integration** — embedded high-DPI `.ico` icon & `0.2.1.0` File Properties metadata, dedicated Graphite Mica Dark **per-user NSIS installer (`RustpadNative_0.2.1_x64-setup.exe`)**, isolated Windows 11 registration (`RegisteredApplications`, 66 Open With types, `Open with Rustpad Native` Explorer context menu, `New → Text Document`, Start Menu shortcuts, Add/Remove Programs uninstaller, in-app Settings Repair/Remove controls), and token-authenticated single-instance Explorer tab forwarding.
+- **Unified `Rustpad` Desktop App (`rustpad/`)** — Slint Fluent Dark editor (`ropey`, `syntect` 25 languages, native `pulldown-cmark` Markdown preview, exact `UTF-8`/`UTF-8 BOM`/`UTF-16 LE`/`ANSI` encodings, `CRLF`/`LF`/`CR` line endings, Find/Replace with ReDoS guard, atomic `.rustpad.bak` saves, and local session recovery).
+- **Windows 11 Installer & Shell Integration** — embedded high-DPI `.ico` icon & `0.2.1.0` File Properties metadata, Graphite Mica Dark **per-user NSIS installer (`Rustpad_0.2.1_x64-setup.exe`)** with **Start Menu shortcut**, **Desktop shortcut**, and **Windows 11 Explorer integration** checkboxes, `RegisteredApplications`, 66 Open With types, `Open with Rustpad` Explorer context menu, `New → Text Document`, Add/Remove Programs uninstaller, in-app Settings Repair/Remove controls, and token-authenticated single-instance Explorer tab forwarding.
 
 ### Changed
-- **Streamlined `Latest` GitHub Releases (`.github/workflows/release.yml`)** — removed duplicate workflows and slow multi-edition builds so every push to `main` (or `v*` tag / manual dispatch) tests, compiles, and publishes just the **2 latest executables** (`RustpadNative_0.2.1_x64-setup.exe` and `RustpadNative_0.2.1_x64-portable.exe` plus `SHA256SUMS.txt`) tagged **`Latest`**.
+- **Unified Naming & Streamlined `Latest` Releases (`.github/workflows/release.yml`)** — standardized everything to **Rustpad** (differentiated strictly by version/tag) and publishes just the **2 latest executables** (`Rustpad_0.2.1_x64-setup.exe` and `Rustpad_0.2.1_x64-portable.exe` plus `SHA256SUMS.txt`) tagged **`Latest`**.
+- **Clean Uninstall-First Setup & Uninstaller (`rustpad/installer/rustpad.nsi`)** — running Setup with an existing **Rustpad** installation (including older pre-rename builds) offers **Reinstall**, **Uninstall**, or **Cancel**, waits for running processes to close, runs the previous uninstaller synchronously (`_?=`) before installing, and asks whether to keep or erase saved tabs and settings in both Setup and standalone Uninstall.
 
 ---
 

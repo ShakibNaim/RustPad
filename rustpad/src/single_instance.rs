@@ -18,7 +18,7 @@ fn generate_token() -> String {
     format!("{:016x}{:08x}", nanos, std::process::id())
 }
 
-/// Attempts to hand CLI file arguments to an already-running `rustpad-native` instance.
+/// Attempts to hand CLI file arguments to an already-running `rustpad` instance.
 /// Returns `true` if another instance accepted the handoff (and this secondary process should exit).
 pub fn try_forward_to_running_instance(args: &[String]) -> bool {
     let lock_path = lock_file_path();

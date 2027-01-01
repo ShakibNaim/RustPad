@@ -31,13 +31,13 @@ Record **actual measured values** from a stripped Windows 11 x64 release build (
 - Forced termination (`taskkill /F`) mid-autosave recovery check: `TBD`
 - Forced termination (`taskkill /F`) mid-save rollback integrity check: `TBD`
 
-## Edition Comparison (Windows 11 Task Manager)
+## Version Comparison (Windows 11 Task Manager)
 
-Record real Task Manager measurements comparing the earlier **Rustpad (Tauri 2 + WebView2)** build against **Rustpad Native v0.2.1 (Slint Fluent Dark + `ropey`)**:
+Record real Task Manager measurements comparing **Rustpad v0.2.0** against **Rustpad v0.2.1**:
 
-| Metric | Previous Rustpad v0.2.0 (Tauri + WebView2) | Rustpad Native v0.2.1 (Single-Process) |
+| Metric | Rustpad v0.2.0 | Rustpad v0.2.1 |
 | --- | --- | --- |
-| Total Windows Processes (Idle) | `TBD` | `TBD` (single process expected) |
+| Total Windows Processes (Idle) | `TBD` | `TBD` |
 | Total Working Set RAM — 1 Empty Tab (MB) | `TBD` | `TBD` |
 | Total Working Set RAM — 5 Code/MD Tabs (MB) | `TBD` | `TBD` |
 | Cold Launch to Ready Cursor (ms) | `TBD` | `TBD` |

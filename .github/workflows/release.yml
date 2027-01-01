@@ -37,11 +37,11 @@ jobs:
         id: meta
         shell: pwsh
         run: |
-          $cargoToml = Get-Content "rustpad-native/Cargo.toml" -Raw
+          $cargoToml = Get-Content "rustpad/Cargo.toml" -Raw
           if ($cargoToml -match '(?m)^version\s*=\s*"([^"]+)"') {
             $appVersion = $Matches[1]
           } else {
-            throw "Could not parse version from rustpad-native/Cargo.toml"
+            throw "Could not parse version from rustpad/Cargo.toml"
           }
           if ("${{ github.ref }}" -like "refs/tags/*") {
             $tag = "${{ github.ref_name }}"
@@ -54,7 +54,7 @@ jobs:
           "version=$cleanVersion" >> $env:GITHUB_OUTPUT
           "tag=$tag" >> $env:GITHUB_OUTPUT
           "sha=$shortSha" >> $env:GITHUB_OUTPUT
-          Write-Host "Resolved release: Rustpad Native $tag (version $cleanVersion, commit $shortSha)"
+          Write-Host "Resolved release: Rustpad $tag (version $cleanVersion, commit $shortSha)"
 
       - name: Setup Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -67,13 +67,13 @@ jobs:
       - name: Cache Rust build artifacts
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: rustpad-native
+          workspaces: rustpad
 
       - name: Run Rust unit tests
-        run: cargo test --manifest-path rustpad-native/Cargo.toml
+        run: cargo test --manifest-path rustpad/Cargo.toml
 
-      - name: Build single-process release executable
-        run: cargo build --release --manifest-path rustpad-native/Cargo.toml --target x86_64-pc-windows-msvc
+      - name: Build release executable
+        run: cargo build --release --manifest-path rustpad/Cargo.toml --target x86_64-pc-windows-msvc
 
       - name: Package installer & portable executable
         id: pkg
@@ -84,18 +84,18 @@ jobs:
           New-Item -ItemType Directory -Force -Path $outDir | Out-Null
           $outAbs = (Resolve-Path $outDir).Path
 
-          $nativeSrc = "rustpad-native/target/x86_64-pc-windows-msvc/release/rustpad-native.exe"
-          if (-not (Test-Path $nativeSrc)) {
-            throw "Pure-Rust native executable not found at $nativeSrc"
+          $exeSrc = "rustpad/target/x86_64-pc-windows-msvc/release/rustpad.exe"
+          if (-not (Test-Path $exeSrc)) {
+            throw "Rustpad executable not found at $exeSrc"
           }
-          $nativeAbs = (Resolve-Path $nativeSrc).Path
+          $exeAbs = (Resolve-Path $exeSrc).Path
 
-          $portableName = "RustpadNative_${version}_x64-portable.exe"
-          Copy-Item $nativeAbs (Join-Path $outAbs $portableName) -Force
+          $portableName = "Rustpad_${version}_x64-portable.exe"
+          Copy-Item $exeAbs (Join-Path $outAbs $portableName) -Force
 
-          $setupName = "RustpadNative_${version}_x64-setup.exe"
+          $setupName = "Rustpad_${version}_x64-setup.exe"
           $setupOut = Join-Path $outAbs $setupName
-          makensis.exe /V3 "/DVERSION=$version" "/DEXEPATH=$nativeAbs" "/DOUTFILE=$setupOut" "rustpad-native/installer/rustpad-native.nsi"
+          makensis.exe /V3 "/DVERSION=$version" "/DEXEPATH=$exeAbs" "/DOUTFILE=$setupOut" "rustpad/installer/rustpad.nsi"
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path $setupOut)) {
             throw "NSIS failed to build $setupName (exit $LASTEXITCODE)"
           }
@@ -159,20 +159,20 @@ jobs:
           $changelogExcerpt = if (Test-Path "CHANGELOG.md") {
             (Get-Content "CHANGELOG.md" -Raw).Trim()
           } else {
-            "Windows 11 x64 pure-Rust native release of Rustpad."
+            "Windows 11 x64 release of Rustpad."
           }
 
           $notes = @"
-          # Rustpad Native $tag
+          # Rustpad $tag
 
-          Fast, bloat-free, 100% AI-free, single-process dark-mode **Windows 11** Notepad alternative built purely in **Rust + Slint Fluent Dark + ropey + syntect + pulldown-cmark** — zero WebView2 runtime, zero ``msedgewebview2.exe`` child processes.
+          Fast, bloat-free, 100% AI-free dark-mode **Windows 11** Notepad alternative built in **Rust + Slint Fluent Dark + ropey + syntect + pulldown-cmark**.
 
           ## Downloads (Windows 11 x64)
 
           | Asset | Format | Description | Size | SHA-256 |
           | :--- | :---: | :--- | :---: | :--- |
-          | ``$setupName`` | Installer | Recommended per-user NSIS setup (zero admin prompt, Start Menu, 66 Open With types, Default Apps, ``New → Text Document``, right-click Explorer menu, single-instance tabs, clean uninstaller) | $setupSize | ``$setupHash`` |
-          | ``$portableName`` | Portable | Standalone single-process executable (no installer needed, embedded icon, optional portable registration in Settings) | $portableSize | ``$portableHash`` |
+          | ``$setupName`` | Installer | Recommended per-user NSIS setup (zero admin prompt, selectable Start Menu & Desktop shortcuts, 66 Open With types, Default Apps, ``New → Text Document``, right-click Explorer menu, single-instance tabs, uninstall-first Reinstall/Uninstall/Cancel flow, keep/erase user data prompt) | $setupSize | ``$setupHash`` |
+          | ``$portableName`` | Portable | Standalone executable (no installer needed, embedded icon, optional portable registration in Settings) | $portableSize | ``$portableHash`` |
           | ``SHA256SUMS.txt`` | Checksums | SHA-256 verification manifest for both executables | — | — |
 
           $signNote
@@ -201,7 +201,7 @@ jobs:
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: RustpadNative-${{ steps.meta.outputs.tag }}-windows-x64
+          name: Rustpad-${{ steps.meta.outputs.tag }}-windows-x64
           path: release-assets/*
           retention-days: 30
 
@@ -209,7 +209,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
-          name: Rustpad Native ${{ steps.meta.outputs.tag }}
+          name: Rustpad ${{ steps.meta.outputs.tag }}
           target_commitish: ${{ github.sha }}
           body_path: release-notes.md
           draft: ${{ inputs.draft == true }}

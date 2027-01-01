@@ -5,7 +5,7 @@ pub const LEDGER_SCHEMA_VERSION: u32 = 1;
 
 /// Hardcoded Windows 11 Default Apps deep link (never accepts frontend input).
 #[cfg(windows)]
-const DEFAULT_APPS_URI: &str = "ms-settings:defaultapps?registeredAppUser=RustpadNative";
+const DEFAULT_APPS_URI: &str = "ms-settings:defaultapps?registeredAppUser=Rustpad";
 
 #[derive(Debug, Clone, Copy, Serialize)]
 pub struct ExtensionSpec {
@@ -15,74 +15,73 @@ pub struct ExtensionSpec {
 }
 
 /// Canonical, single-source-of-truth extension & ProgID catalog covering all 25+ formats.
-/// Uses isolated `RustpadNative.*` ProgIDs so installing alongside Tauri `Rustpad` is collision-free.
 pub const SUPPORTED_EXTENSIONS: &[ExtensionSpec] = &[
-    ExtensionSpec { ext: ".txt", progid: "RustpadNative.txt", label: "Text Document" },
-    ExtensionSpec { ext: ".text", progid: "RustpadNative.txt", label: "Text Document" },
-    ExtensionSpec { ext: ".md", progid: "RustpadNative.md", label: "Markdown Document" },
-    ExtensionSpec { ext: ".markdown", progid: "RustpadNative.md", label: "Markdown Document" },
-    ExtensionSpec { ext: ".mdx", progid: "RustpadNative.md", label: "Markdown Document" },
-    ExtensionSpec { ext: ".rs", progid: "RustpadNative.rs", label: "Rust Source File" },
-    ExtensionSpec { ext: ".ts", progid: "RustpadNative.ts", label: "TypeScript Source File" },
-    ExtensionSpec { ext: ".mts", progid: "RustpadNative.ts", label: "TypeScript Source File" },
-    ExtensionSpec { ext: ".cts", progid: "RustpadNative.ts", label: "TypeScript Source File" },
-    ExtensionSpec { ext: ".tsx", progid: "RustpadNative.ts", label: "TypeScript Source File" },
-    ExtensionSpec { ext: ".js", progid: "RustpadNative.js", label: "JavaScript Source File" },
-    ExtensionSpec { ext: ".mjs", progid: "RustpadNative.js", label: "JavaScript Source File" },
-    ExtensionSpec { ext: ".cjs", progid: "RustpadNative.js", label: "JavaScript Source File" },
-    ExtensionSpec { ext: ".jsx", progid: "RustpadNative.js", label: "JavaScript Source File" },
-    ExtensionSpec { ext: ".py", progid: "RustpadNative.py", label: "Python Source File" },
-    ExtensionSpec { ext: ".pyw", progid: "RustpadNative.py", label: "Python Source File" },
-    ExtensionSpec { ext: ".pyi", progid: "RustpadNative.py", label: "Python Source File" },
-    ExtensionSpec { ext: ".json", progid: "RustpadNative.json", label: "JSON File" },
-    ExtensionSpec { ext: ".jsonc", progid: "RustpadNative.json", label: "JSON File" },
-    ExtensionSpec { ext: ".map", progid: "RustpadNative.json", label: "JSON File" },
-    ExtensionSpec { ext: ".toml", progid: "RustpadNative.toml", label: "TOML File" },
-    ExtensionSpec { ext: ".yaml", progid: "RustpadNative.yaml", label: "YAML File" },
-    ExtensionSpec { ext: ".yml", progid: "RustpadNative.yaml", label: "YAML File" },
-    ExtensionSpec { ext: ".html", progid: "RustpadNative.html", label: "HTML Document" },
-    ExtensionSpec { ext: ".htm", progid: "RustpadNative.html", label: "HTML Document" },
-    ExtensionSpec { ext: ".svelte", progid: "RustpadNative.html", label: "HTML Document" },
-    ExtensionSpec { ext: ".vue", progid: "RustpadNative.html", label: "HTML Document" },
-    ExtensionSpec { ext: ".css", progid: "RustpadNative.css", label: "Stylesheet" },
-    ExtensionSpec { ext: ".scss", progid: "RustpadNative.css", label: "Stylesheet" },
-    ExtensionSpec { ext: ".sass", progid: "RustpadNative.css", label: "Stylesheet" },
-    ExtensionSpec { ext: ".less", progid: "RustpadNative.css", label: "Stylesheet" },
-    ExtensionSpec { ext: ".sql", progid: "RustpadNative.sql", label: "SQL Script" },
-    ExtensionSpec { ext: ".ddl", progid: "RustpadNative.sql", label: "SQL Script" },
-    ExtensionSpec { ext: ".dml", progid: "RustpadNative.sql", label: "SQL Script" },
-    ExtensionSpec { ext: ".c", progid: "RustpadNative.c", label: "C Source File" },
-    ExtensionSpec { ext: ".h", progid: "RustpadNative.c", label: "C Source File" },
-    ExtensionSpec { ext: ".cpp", progid: "RustpadNative.cpp", label: "C++ Source File" },
-    ExtensionSpec { ext: ".cc", progid: "RustpadNative.cpp", label: "C++ Source File" },
-    ExtensionSpec { ext: ".cxx", progid: "RustpadNative.cpp", label: "C++ Source File" },
-    ExtensionSpec { ext: ".hpp", progid: "RustpadNative.cpp", label: "C++ Source File" },
-    ExtensionSpec { ext: ".hh", progid: "RustpadNative.cpp", label: "C++ Source File" },
-    ExtensionSpec { ext: ".hxx", progid: "RustpadNative.cpp", label: "C++ Source File" },
-    ExtensionSpec { ext: ".cs", progid: "RustpadNative.cs", label: "C# Source File" },
-    ExtensionSpec { ext: ".go", progid: "RustpadNative.go", label: "Go Source File" },
-    ExtensionSpec { ext: ".java", progid: "RustpadNative.java", label: "Java Source File" },
-    ExtensionSpec { ext: ".sh", progid: "RustpadNative.sh", label: "Shell Script" },
-    ExtensionSpec { ext: ".bash", progid: "RustpadNative.sh", label: "Shell Script" },
-    ExtensionSpec { ext: ".zsh", progid: "RustpadNative.sh", label: "Shell Script" },
-    ExtensionSpec { ext: ".fish", progid: "RustpadNative.sh", label: "Shell Script" },
-    ExtensionSpec { ext: ".ps1", progid: "RustpadNative.ps1", label: "PowerShell Script" },
-    ExtensionSpec { ext: ".psm1", progid: "RustpadNative.ps1", label: "PowerShell Script" },
-    ExtensionSpec { ext: ".psd1", progid: "RustpadNative.ps1", label: "PowerShell Script" },
-    ExtensionSpec { ext: ".xml", progid: "RustpadNative.xml", label: "XML Document" },
-    ExtensionSpec { ext: ".svg", progid: "RustpadNative.xml", label: "XML Document" },
-    ExtensionSpec { ext: ".xaml", progid: "RustpadNative.xml", label: "XML Document" },
-    ExtensionSpec { ext: ".csproj", progid: "RustpadNative.xml", label: "XML Document" },
-    ExtensionSpec { ext: ".plist", progid: "RustpadNative.xml", label: "XML Document" },
-    ExtensionSpec { ext: ".ini", progid: "RustpadNative.ini", label: "Configuration File" },
-    ExtensionSpec { ext: ".cfg", progid: "RustpadNative.ini", label: "Configuration File" },
-    ExtensionSpec { ext: ".conf", progid: "RustpadNative.ini", label: "Configuration File" },
-    ExtensionSpec { ext: ".properties", progid: "RustpadNative.ini", label: "Configuration File" },
-    ExtensionSpec { ext: ".env", progid: "RustpadNative.ini", label: "Configuration File" },
-    ExtensionSpec { ext: ".diff", progid: "RustpadNative.diff", label: "Diff / Patch File" },
-    ExtensionSpec { ext: ".patch", progid: "RustpadNative.diff", label: "Diff / Patch File" },
-    ExtensionSpec { ext: ".log", progid: "RustpadNative.log", label: "Log File" },
-    ExtensionSpec { ext: ".out", progid: "RustpadNative.log", label: "Log File" },
+    ExtensionSpec { ext: ".txt", progid: "Rustpad.txt", label: "Text Document" },
+    ExtensionSpec { ext: ".text", progid: "Rustpad.txt", label: "Text Document" },
+    ExtensionSpec { ext: ".md", progid: "Rustpad.md", label: "Markdown Document" },
+    ExtensionSpec { ext: ".markdown", progid: "Rustpad.md", label: "Markdown Document" },
+    ExtensionSpec { ext: ".mdx", progid: "Rustpad.md", label: "Markdown Document" },
+    ExtensionSpec { ext: ".rs", progid: "Rustpad.rs", label: "Rust Source File" },
+    ExtensionSpec { ext: ".ts", progid: "Rustpad.ts", label: "TypeScript Source File" },
+    ExtensionSpec { ext: ".mts", progid: "Rustpad.ts", label: "TypeScript Source File" },
+    ExtensionSpec { ext: ".cts", progid: "Rustpad.ts", label: "TypeScript Source File" },
+    ExtensionSpec { ext: ".tsx", progid: "Rustpad.ts", label: "TypeScript Source File" },
+    ExtensionSpec { ext: ".js", progid: "Rustpad.js", label: "JavaScript Source File" },
+    ExtensionSpec { ext: ".mjs", progid: "Rustpad.js", label: "JavaScript Source File" },
+    ExtensionSpec { ext: ".cjs", progid: "Rustpad.js", label: "JavaScript Source File" },
+    ExtensionSpec { ext: ".jsx", progid: "Rustpad.js", label: "JavaScript Source File" },
+    ExtensionSpec { ext: ".py", progid: "Rustpad.py", label: "Python Source File" },
+    ExtensionSpec { ext: ".pyw", progid: "Rustpad.py", label: "Python Source File" },
+    ExtensionSpec { ext: ".pyi", progid: "Rustpad.py", label: "Python Source File" },
+    ExtensionSpec { ext: ".json", progid: "Rustpad.json", label: "JSON File" },
+    ExtensionSpec { ext: ".jsonc", progid: "Rustpad.json", label: "JSON File" },
+    ExtensionSpec { ext: ".map", progid: "Rustpad.json", label: "JSON File" },
+    ExtensionSpec { ext: ".toml", progid: "Rustpad.toml", label: "TOML File" },
+    ExtensionSpec { ext: ".yaml", progid: "Rustpad.yaml", label: "YAML File" },
+    ExtensionSpec { ext: ".yml", progid: "Rustpad.yaml", label: "YAML File" },
+    ExtensionSpec { ext: ".html", progid: "Rustpad.html", label: "HTML Document" },
+    ExtensionSpec { ext: ".htm", progid: "Rustpad.html", label: "HTML Document" },
+    ExtensionSpec { ext: ".svelte", progid: "Rustpad.html", label: "HTML Document" },
+    ExtensionSpec { ext: ".vue", progid: "Rustpad.html", label: "HTML Document" },
+    ExtensionSpec { ext: ".css", progid: "Rustpad.css", label: "Stylesheet" },
+    ExtensionSpec { ext: ".scss", progid: "Rustpad.css", label: "Stylesheet" },
+    ExtensionSpec { ext: ".sass", progid: "Rustpad.css", label: "Stylesheet" },
+    ExtensionSpec { ext: ".less", progid: "Rustpad.css", label: "Stylesheet" },
+    ExtensionSpec { ext: ".sql", progid: "Rustpad.sql", label: "SQL Script" },
+    ExtensionSpec { ext: ".ddl", progid: "Rustpad.sql", label: "SQL Script" },
+    ExtensionSpec { ext: ".dml", progid: "Rustpad.sql", label: "SQL Script" },
+    ExtensionSpec { ext: ".c", progid: "Rustpad.c", label: "C Source File" },
+    ExtensionSpec { ext: ".h", progid: "Rustpad.c", label: "C Source File" },
+    ExtensionSpec { ext: ".cpp", progid: "Rustpad.cpp", label: "C++ Source File" },
+    ExtensionSpec { ext: ".cc", progid: "Rustpad.cpp", label: "C++ Source File" },
+    ExtensionSpec { ext: ".cxx", progid: "Rustpad.cpp", label: "C++ Source File" },
+    ExtensionSpec { ext: ".hpp", progid: "Rustpad.cpp", label: "C++ Source File" },
+    ExtensionSpec { ext: ".hh", progid: "Rustpad.cpp", label: "C++ Source File" },
+    ExtensionSpec { ext: ".hxx", progid: "Rustpad.cpp", label: "C++ Source File" },
+    ExtensionSpec { ext: ".cs", progid: "Rustpad.cs", label: "C# Source File" },
+    ExtensionSpec { ext: ".go", progid: "Rustpad.go", label: "Go Source File" },
+    ExtensionSpec { ext: ".java", progid: "Rustpad.java", label: "Java Source File" },
+    ExtensionSpec { ext: ".sh", progid: "Rustpad.sh", label: "Shell Script" },
+    ExtensionSpec { ext: ".bash", progid: "Rustpad.sh", label: "Shell Script" },
+    ExtensionSpec { ext: ".zsh", progid: "Rustpad.sh", label: "Shell Script" },
+    ExtensionSpec { ext: ".fish", progid: "Rustpad.sh", label: "Shell Script" },
+    ExtensionSpec { ext: ".ps1", progid: "Rustpad.ps1", label: "PowerShell Script" },
+    ExtensionSpec { ext: ".psm1", progid: "Rustpad.ps1", label: "PowerShell Script" },
+    ExtensionSpec { ext: ".psd1", progid: "Rustpad.ps1", label: "PowerShell Script" },
+    ExtensionSpec { ext: ".xml", progid: "Rustpad.xml", label: "XML Document" },
+    ExtensionSpec { ext: ".svg", progid: "Rustpad.xml", label: "XML Document" },
+    ExtensionSpec { ext: ".xaml", progid: "Rustpad.xml", label: "XML Document" },
+    ExtensionSpec { ext: ".csproj", progid: "Rustpad.xml", label: "XML Document" },
+    ExtensionSpec { ext: ".plist", progid: "Rustpad.xml", label: "XML Document" },
+    ExtensionSpec { ext: ".ini", progid: "Rustpad.ini", label: "Configuration File" },
+    ExtensionSpec { ext: ".cfg", progid: "Rustpad.ini", label: "Configuration File" },
+    ExtensionSpec { ext: ".conf", progid: "Rustpad.ini", label: "Configuration File" },
+    ExtensionSpec { ext: ".properties", progid: "Rustpad.ini", label: "Configuration File" },
+    ExtensionSpec { ext: ".env", progid: "Rustpad.ini", label: "Configuration File" },
+    ExtensionSpec { ext: ".diff", progid: "Rustpad.diff", label: "Diff / Patch File" },
+    ExtensionSpec { ext: ".patch", progid: "Rustpad.diff", label: "Diff / Patch File" },
+    ExtensionSpec { ext: ".log", progid: "Rustpad.log", label: "Log File" },
+    ExtensionSpec { ext: ".out", progid: "Rustpad.log", label: "Log File" },
 ];
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -141,17 +140,17 @@ impl WindowsIntegrationSummary {
     pub fn format_multiline(&self) -> String {
         if !self.supported {
             return format!(
-                "Single-process pure-Rust runtime (non-Windows preview host).\nOn Windows 11 x64: {} supported Open With formats, Default Apps, context menu, and single-instance tabs.",
+                "Non-Windows preview host.\nOn Windows 11 x64: {} supported Open With formats, Default Apps, context menu, and single-instance tabs.",
                 self.total_extensions
             );
         }
         let mode_label = match self.edition.as_str() {
-            "installer" => "Installed Edition (per-user HKCU)",
+            "installer" => "Installed (per-user HKCU)",
             _ => "Portable Executable",
         };
         let owner_label = self.owner_kind.as_deref().unwrap_or("None");
         format!(
-            "Single-process pure-Rust runtime · {}\nOwner: {} · App & Default Apps: {} · Open With: {}/{}\nRight-click Explorer: {} · New -> Text Document: {} · Single-instance tabs: Ready",
+            "{}\nOwner: {} · App & Default Apps: {} · Open With: {}/{}\nRight-click Explorer: {} · New -> Text Document: {} · Single-instance tabs: Ready",
             mode_label,
             owner_label,
             if self.app_registered { "Registered" } else { "Not registered" },
@@ -194,17 +193,17 @@ mod win_impl {
     use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, RegType};
     use winreg::{RegKey, RegValue};
 
-    const LEDGER_KEY: &str = "Software\\RustpadNative\\Ledger";
+    const LEDGER_KEY: &str = "Software\\Rustpad\\Ledger";
     const LEDGER_DATA_VAL: &str = "Data";
     const LEDGER_FLAG_VAL: &str = "InProgress";
     const REGISTERED_APPS_KEY: &str = "Software\\RegisteredApplications";
-    const REGISTERED_APP_NAME: &str = "RustpadNative";
-    const CAPABILITIES_KEY: &str = "Software\\RustpadNative\\Capabilities";
-    const CAP_FILE_ASSOC_KEY: &str = "Software\\RustpadNative\\Capabilities\\FileAssociations";
-    const APP_REG_KEY: &str = "Software\\Classes\\Applications\\rustpad-native.exe";
+    const REGISTERED_APP_NAME: &str = "Rustpad";
+    const CAPABILITIES_KEY: &str = "Software\\Rustpad\\Capabilities";
+    const CAP_FILE_ASSOC_KEY: &str = "Software\\Rustpad\\Capabilities\\FileAssociations";
+    const APP_REG_KEY: &str = "Software\\Classes\\Applications\\rustpad.exe";
     const APP_PATHS_KEY: &str =
-        "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\rustpad-native.exe";
-    const CONTEXT_MENU_KEY: &str = "Software\\Classes\\*\\shell\\RustpadNative";
+        "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\rustpad.exe";
+    const CONTEXT_MENU_KEY: &str = "Software\\Classes\\*\\shell\\Rustpad";
     const TXT_KEY: &str = "Software\\Classes\\.txt";
     const TXT_SHELLNEW_KEY: &str = "Software\\Classes\\.txt\\ShellNew";
 
@@ -242,7 +241,7 @@ mod win_impl {
         if lower == "txtfile" || lower == "txtfilelegacy" {
             return false;
         }
-        if lower == "rustpadnative.txt" || lower == "rustpad.txt" {
+        if lower == "rustpad.txt" {
             return true;
         }
         let class_key = format!("Software\\Classes\\{progid}");
@@ -400,7 +399,7 @@ mod win_impl {
         let context_menu_registered = hkcu
             .open_subkey_with_flags(&format!("{CONTEXT_MENU_KEY}\\command"), KEY_READ)
             .and_then(|k| k.get_value::<String, _>(""))
-            .map(|cmd| cmd.to_ascii_lowercase().contains("rustpad-native"))
+            .map(|cmd| cmd.to_ascii_lowercase().contains("rustpad.exe"))
             .unwrap_or(false);
 
         let new_text_doc_registered = hkcu
@@ -439,7 +438,7 @@ mod win_impl {
             if edition == "installer" && doc.owner_kind == "portable" {
                 return ActionResult {
                     ok: true,
-                    message: "Preserved existing portable-owned Rustpad Native integration.".to_string(),
+                    message: "Preserved existing portable-owned Rustpad integration.".to_string(),
                 };
             }
         }
@@ -467,13 +466,13 @@ mod win_impl {
         let open_cmd = format!("\"{exe}\" \"%1\"");
 
         let apply_res = (|| -> Result<(), String> {
-            set_str_tracked(&hkcu, &mut entries, CAPABILITIES_KEY, "ApplicationName", "Rustpad Native")?;
+            set_str_tracked(&hkcu, &mut entries, CAPABILITIES_KEY, "ApplicationName", "Rustpad")?;
             set_str_tracked(
                 &hkcu,
                 &mut entries,
                 CAPABILITIES_KEY,
                 "ApplicationDescription",
-                "Single-process pure-Rust dark-mode Windows 11 Notepad alternative",
+                "Fast, bloat-free, 100% AI-free dark-mode Windows 11 Notepad alternative",
             )?;
             set_str_tracked(
                 &hkcu,
@@ -483,11 +482,11 @@ mod win_impl {
                 CAPABILITIES_KEY,
             )?;
 
-            // Win+R -> rustpad-native
+            // Win+R -> rustpad
             set_str_tracked(&hkcu, &mut entries, APP_PATHS_KEY, "", &exe)?;
 
             // Open With identity
-            set_str_tracked(&hkcu, &mut entries, APP_REG_KEY, "FriendlyAppName", "Rustpad Native")?;
+            set_str_tracked(&hkcu, &mut entries, APP_REG_KEY, "FriendlyAppName", "Rustpad")?;
             set_str_tracked(&hkcu, &mut entries, &format!("{APP_REG_KEY}\\DefaultIcon"), "", &icon_ref)?;
             set_str_tracked(
                 &hkcu,
@@ -526,7 +525,7 @@ mod win_impl {
             }
 
             // Right-click Explorer menu
-            set_str_tracked(&hkcu, &mut entries, CONTEXT_MENU_KEY, "", "Open with Rustpad Native")?;
+            set_str_tracked(&hkcu, &mut entries, CONTEXT_MENU_KEY, "", "Open with Rustpad")?;
             set_str_tracked(&hkcu, &mut entries, CONTEXT_MENU_KEY, "Icon", &icon_ref)?;
             set_str_tracked(
                 &hkcu,
@@ -540,7 +539,7 @@ mod win_impl {
             set_str_tracked(&hkcu, &mut entries, TXT_KEY, "Content Type", "text/plain")?;
             set_str_tracked(&hkcu, &mut entries, TXT_KEY, "PerceivedType", "text")?;
             if !txt_has_live_progid(&hkcu) {
-                set_str_tracked(&hkcu, &mut entries, TXT_KEY, "", "RustpadNative.txt")?;
+                set_str_tracked(&hkcu, &mut entries, TXT_KEY, "", "Rustpad.txt")?;
             }
             set_str_tracked(&hkcu, &mut entries, TXT_SHELLNEW_KEY, "NullFile", "")?;
             Ok(())
@@ -569,7 +568,7 @@ mod win_impl {
         let (Some(ledger), _, schema_valid) = read_ledger() else {
             return ActionResult {
                 ok: true,
-                message: "No Rustpad Native integration ledger found — nothing removed.".to_string(),
+                message: "No Rustpad integration ledger found — nothing removed.".to_string(),
             };
         };
 
@@ -618,7 +617,7 @@ mod win_impl {
         let _ = hkcu.delete_subkey_all(APP_PATHS_KEY);
         let _ = hkcu.delete_subkey_all(CAPABILITIES_KEY);
         let _ = hkcu.delete_subkey_all(LEDGER_KEY);
-        let _ = hkcu.delete_subkey("Software\\RustpadNative");
+        let _ = hkcu.delete_subkey("Software\\Rustpad");
         for spec in SUPPORTED_EXTENSIONS {
             let _ = hkcu.delete_subkey_all(&format!("Software\\Classes\\{}", spec.progid));
         }
@@ -626,7 +625,7 @@ mod win_impl {
         notify_shell();
         ActionResult {
             ok: true,
-            message: "Rustpad Native Windows 11 integration removed cleanly.".to_string(),
+            message: "Rustpad Windows 11 integration removed cleanly.".to_string(),
         }
     }
 
@@ -747,11 +746,11 @@ mod tests {
     use std::collections::HashSet;
 
     #[test]
-    fn native_extension_catalog_matches_all_25_formats() {
+    fn extension_catalog_matches_all_25_formats() {
         let mut seen = HashSet::new();
         for spec in SUPPORTED_EXTENSIONS {
             assert!(spec.ext.starts_with('.'));
-            assert!(spec.progid.starts_with("RustpadNative."));
+            assert!(spec.progid.starts_with("Rustpad."));
             assert!(seen.insert(spec.ext), "Duplicate extension: {}", spec.ext);
         }
         assert_eq!(seen.len(), 66);

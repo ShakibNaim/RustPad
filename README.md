@@ -79,21 +79,21 @@ Windows 11 Notepad gained helpful features like tabs and Markdown—along with b
 
 ---
 
-## Pure-Rust Native Edition (`rustpad-native/`)
+## Building the Windows App (`rustpad/`)
 
-Alongside the WebView2 edition, [`rustpad-native/`](./rustpad-native/Cargo.toml) is a complete **single-process** native Windows 11 edition built with **Slint (`fluent-dark`) + `ropey` + `syntect` + `pulldown-cmark`** (eliminating `msedgewebview2.exe` child processes), available as both an **NSIS setup installer** and a **portable `.exe`**:
+[`rustpad/`](./rustpad/Cargo.toml) builds **Rustpad** with **Slint (`fluent-dark`) + `ropey` + `syntect` + `pulldown-cmark`**, published as both an **NSIS setup installer** and a **portable `.exe`**:
 
 - **All 25 languages** with lazy viewport highlighting (`syntect`) + plain-text / log line-number defaults
 - **Context-sensitive Markdown tools** + safe native block **Preview** (zero HTML injection)
-- **Full Windows 11 integration**: embedded custom icon & VersionInfo, per-user installer & clean uninstaller, 66 Open With file extensions, Default Apps, Explorer context menu, `New → Text Document`, and single-instance tab forwarding
+- **Full Windows 11 integration**: embedded custom icon & VersionInfo, per-user installer with **Start Menu shortcut**, **Desktop shortcut**, and **Explorer integration** checkboxes, clean uninstaller, 66 Open With file extensions, Default Apps, `Open with Rustpad` context menu, `New → Text Document`, and single-instance tab forwarding
 - **Exact encodings & EOLs** (`UTF-8`, `UTF-8 BOM`, `UTF-16 LE`, `ANSI` + `CRLF`/`LF`/`CR`)
 - **Atomic temp/fsync saves**, Find & Replace with ReDoS safety budget, and local session recovery
 
 ```bash
-# Test and build the standalone native edition
-cargo test --manifest-path rustpad-native/Cargo.toml
-cargo build --release --manifest-path rustpad-native/Cargo.toml
-makensis.exe /DVERSION=0.2.1 rustpad-native/installer/rustpad-native.nsi
+# Test and build Rustpad
+cargo test --manifest-path rustpad/Cargo.toml
+cargo build --release --manifest-path rustpad/Cargo.toml
+makensis.exe /DVERSION=0.2.1 rustpad/installer/rustpad.nsi
 ```
 
 ---
@@ -161,8 +161,8 @@ The installer is output to `src-tauri/target/release/bundle/nsis/`.
 
 [`.github/workflows/release.yml`](./.github/workflows/release.yml) runs automatically on every push to `main` (and on `v*` tags or manual workflow run) to test, build, and publish the **2 latest Windows 11 x64 executables** cleanly tagged as **Latest** on GitHub Releases:
 
-- **`RustpadNative_0.2.1_x64-setup.exe`** — Per-user NSIS installer (Start Menu, 66 Open With types, Default Apps, `New → Text Document`, right-click menu, single-instance tabs, clean uninstaller)
-- **`RustpadNative_0.2.1_x64-portable.exe`** — Standalone single-process portable executable (zero WebView2 runtime)
+- **`Rustpad_0.2.1_x64-setup.exe`** — Per-user NSIS installer (Start Menu & Desktop shortcut checkboxes, 66 Open With types, Default Apps, `New → Text Document`, right-click menu, single-instance tabs, uninstall-first Reinstall/Uninstall/Cancel flow, and keep/erase user data prompt)
+- **`Rustpad_0.2.1_x64-portable.exe`** — Standalone portable executable
 - **`SHA256SUMS.txt`** — Checksum manifest
 
 To **Authenticode-sign** both executables (never commit certificates or private keys to Git):

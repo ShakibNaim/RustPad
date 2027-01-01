@@ -46,13 +46,13 @@ pub fn session_dir() -> PathBuf {
     #[cfg(windows)]
     {
         if let Ok(local) = std::env::var("LOCALAPPDATA") {
-            return PathBuf::from(local).join("RustpadNative");
+            return PathBuf::from(local).join("Rustpad");
         }
     }
     if let Ok(home) = std::env::var("HOME") {
-        return PathBuf::from(home).join(".rustpad-native");
+        return PathBuf::from(home).join(".rustpad");
     }
-    std::env::temp_dir().join("rustpad-native")
+    std::env::temp_dir().join("rustpad")
 }
 
 pub fn load_session() -> SavedSession {

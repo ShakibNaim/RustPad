@@ -7,7 +7,7 @@ coverage/
 .env*
 !.env.example
 src-tauri/target/
-rustpad-native/target/
+rustpad/target/
 *.pfx
 *.p12
 *.key

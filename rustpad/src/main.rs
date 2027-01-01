@@ -213,7 +213,7 @@ fn sync_ui(ui: &MainWindow, st: &AppState) {
     let spec = tab.language();
 
     ui.set_window_title(SharedString::from(format!(
-        "{}{} — Rustpad Native",
+        "{}{} — Rustpad",
         if tab.is_dirty { "● " } else { "" },
         tab.title
     )));
@@ -557,7 +557,7 @@ fn main() -> Result<(), slint::PlatformError> {
         let st_r = Rc::clone(&state);
         ui.on_open_file(move || {
             let Some(ui) = ui_w.upgrade() else { return };
-            if let Some(files) = FileDialog::new().set_title("Open in Rustpad Native").pick_files() {
+            if let Some(files) = FileDialog::new().set_title("Open in Rustpad").pick_files() {
                 let mut st = st_r.borrow_mut();
                 for path in files {
                     open_path_into_state(&ui, &mut st, &path);

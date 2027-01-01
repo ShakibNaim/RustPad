@@ -1,7 +1,7 @@
 [package]
-name = "rustpad-native"
+name = "rustpad"
 version = "0.2.1"
-description = "Fast, bloat-free, AI-free single-process dark-mode Windows 11 Notepad alternative (Slint + ropey + syntect + pulldown-cmark)"
+description = "Fast, bloat-free, 100% AI-free dark-mode Windows 11 Notepad alternative"
 authors = ["Naibur Shakib"]
 license = "Apache-2.0"
 repository = "https://github.com/ShakibNaim/RustPad"
