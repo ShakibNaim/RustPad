@@ -95,7 +95,7 @@ jobs:
 
           $setupName = "Rustpad_${version}_x64-setup.exe"
           $setupOut = Join-Path $outAbs $setupName
-          makensis.exe /V3 "/DVERSION=$version" "/DEXEPATH=$exeAbs" "/DOUTFILE=$setupOut" "rustpad/installer/rustpad.nsi"
+          makensis.exe /V3 /INPUTCHARSET UTF8 "/DVERSION=$version" "/DEXEPATH=$exeAbs" "/DOUTFILE=$setupOut" "rustpad/installer/rustpad.nsi"
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path $setupOut)) {
             throw "NSIS failed to build $setupName (exit $LASTEXITCODE)"
           }

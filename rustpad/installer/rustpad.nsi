@@ -37,7 +37,7 @@ SetCompressor /SOLID lzma
 ShowInstDetails show
 ShowUnInstDetails show
 
-BrandingText "Rustpad v${VERSION} · Naibur Shakib"
+BrandingText "Rustpad v${VERSION} | Naibur Shakib"
 
 !define MUI_ICON "..\..\src-tauri\icons\icon.ico"
 !define MUI_UNICON "..\..\src-tauri\icons\icon.ico"
@@ -239,14 +239,14 @@ Function MaintPage_Create
   ${NSD_CreateLabel} 0u 0u 100% 34u "The following version(s) were found on this PC:$\r$\n$DetectedSummary"
   Pop $0
 
-  ${NSD_CreateRadioButton} 8u 38u 95% 14u "Reinstall — uninstall existing version first, then install v${VERSION}"
+  ${NSD_CreateRadioButton} 8u 38u 95% 14u "Reinstall - uninstall existing version first, then install v${VERSION}"
   Pop $RadioReinstall
   ${NSD_AddStyle} $RadioReinstall ${WS_GROUP}
 
-  ${NSD_CreateRadioButton} 8u 56u 95% 14u "Uninstall — remove the existing installation and exit"
+  ${NSD_CreateRadioButton} 8u 56u 95% 14u "Uninstall - remove the existing installation and exit"
   Pop $RadioUninstall
 
-  ${NSD_CreateRadioButton} 8u 74u 95% 14u "Cancel — exit Setup without making any changes"
+  ${NSD_CreateRadioButton} 8u 74u 95% 14u "Cancel - exit Setup without making any changes"
   Pop $RadioCancel
 
   ${NSD_SetState} $RadioReinstall ${BST_CHECKED}
