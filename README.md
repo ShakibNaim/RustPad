@@ -159,12 +159,13 @@ The installer is output to `src-tauri/target/release/bundle/nsis/`.
 
 ### Automated GitHub Actions Build & Optional Code Signing
 
-This repository includes automated Windows x64 release workflows:
+[`.github/workflows/release.yml`](./.github/workflows/release.yml) runs automatically on every push to `main` (and on `v*` tags or manual workflow run) to test, build, and publish the **2 latest Windows 11 x64 executables** cleanly tagged as **Latest** on GitHub Releases:
 
-- **[`.github/workflows/release.yml`](./.github/workflows/release.yml)** — Runs automatically on every push to `main` (and on `v*` tags or manual workflow run) to test, build, and publish all **4 executables** (`Rustpad_0.2.1_x64-setup.exe`, `Rustpad_0.2.1_x64-portable.exe`, `RustpadNative_0.2.1_x64-setup.exe`, and `RustpadNative_0.2.1_x64-portable.exe` plus `SHA256SUMS.txt`) cleanly tagged as **Latest** on GitHub Releases.
-- **[`.github/workflows/native-preview.yml`](./.github/workflows/native-preview.yml)** — Manual workflow to run standalone Pure-Rust unit tests and package the native installer & portable `.exe` as workflow artifacts.
+- **`RustpadNative_0.2.1_x64-setup.exe`** — Per-user NSIS installer (Start Menu, 66 Open With types, Default Apps, `New → Text Document`, right-click menu, single-instance tabs, clean uninstaller)
+- **`RustpadNative_0.2.1_x64-portable.exe`** — Standalone single-process portable executable (zero WebView2 runtime)
+- **`SHA256SUMS.txt`** — Checksum manifest
 
-To **Authenticode-sign** all four executables in `release.yml` (never commit certificates or private keys to Git):
+To **Authenticode-sign** both executables (never commit certificates or private keys to Git):
 
 1. Obtain a Windows code-signing certificate (`.pfx`) from a trusted CA (or use a cloud signing service / SignPath for open-source projects).
 2. Add these secrets under **GitHub Repository → Settings → Secrets and variables → Actions**:
