@@ -343,7 +343,7 @@ jobs:
           }
           foreach ($asset in $parsed.assets) {
             if ($keep -notcontains $asset.name) {
-              Write-Host "Deleting stale asset on $tag: $($asset.name)"
+              Write-Host "Deleting stale asset on ${tag}: $($asset.name)"
               gh release delete-asset $tag $asset.name --repo $repo --yes
             }
           }
