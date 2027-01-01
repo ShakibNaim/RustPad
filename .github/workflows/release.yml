@@ -205,6 +205,31 @@ jobs:
           path: release-assets/*
           retention-days: 30
 
+      - name: Remove stale assets from existing release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $repo = "${{ github.repository }}"
+          $keep = @(
+            "${{ steps.pkg.outputs.setup_name }}",
+            "${{ steps.pkg.outputs.portable_name }}",
+            "SHA256SUMS.txt"
+          )
+          $raw = gh release view $tag --repo $repo --json assets 2>$null
+          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($raw)) {
+            Write-Host "No existing release found for $tag — skipping stale asset cleanup."
+            exit 0
+          }
+          $assets = ($raw | ConvertFrom-Json).assets
+          foreach ($asset in $assets) {
+            if ($keep -notcontains $asset.name) {
+              Write-Host "Deleting stale asset: $($asset.name)"
+              gh release delete-asset $tag $asset.name --repo $repo --yes
+            }
+          }
+
       - name: Publish Latest GitHub Release
         uses: softprops/action-gh-release@v2
         with:
