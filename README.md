@@ -79,19 +79,21 @@ Windows 11 Notepad gained helpful features like tabs and Markdown—along with b
 
 ---
 
-## Pure-Rust Native Prototype (`rustpad-native/`)
+## Pure-Rust Native Edition (`rustpad-native/`)
 
-Alongside v0.2.1, the separate [`rustpad-native/`](./rustpad-native/Cargo.toml) crate provides an experimental **single-process** native desktop prototype built with **Slint (`fluent-dark`) + `ropey` + `syntect` + `pulldown-cmark`** (eliminating `msedgewebview2.exe` child processes):
+Alongside the WebView2 edition, [`rustpad-native/`](./rustpad-native/Cargo.toml) is a complete **single-process** native Windows 11 edition built with **Slint (`fluent-dark`) + `ropey` + `syntect` + `pulldown-cmark`** (eliminating `msedgewebview2.exe` child processes), available as both an **NSIS setup installer** and a **portable `.exe`**:
 
 - **All 25 languages** with lazy viewport highlighting (`syntect`) + plain-text / log line-number defaults
 - **Context-sensitive Markdown tools** + safe native block **Preview** (zero HTML injection)
+- **Full Windows 11 integration**: embedded custom icon & VersionInfo, per-user installer & clean uninstaller, 66 Open With file extensions, Default Apps, Explorer context menu, `New → Text Document`, and single-instance tab forwarding
 - **Exact encodings & EOLs** (`UTF-8`, `UTF-8 BOM`, `UTF-16 LE`, `ANSI` + `CRLF`/`LF`/`CR`)
 - **Atomic temp/fsync saves**, Find & Replace with ReDoS safety budget, and local session recovery
 
 ```bash
-# Test and build the standalone native prototype
+# Test and build the standalone native edition
 cargo test --manifest-path rustpad-native/Cargo.toml
 cargo build --release --manifest-path rustpad-native/Cargo.toml
+makensis.exe /DVERSION=0.2.1 rustpad-native/installer/rustpad-native.nsi
 ```
 
 ---
@@ -157,18 +159,18 @@ The installer is output to `src-tauri/target/release/bundle/nsis/`.
 
 ### Automated GitHub Actions Build & Optional Code Signing
 
-This repository includes two Windows x64 release workflows:
+This repository includes automated Windows x64 release workflows:
 
-- **[`.github/workflows/release.yml`](./.github/workflows/release.yml)** — Push a release tag such as `v0.2.1` (or trigger via **Actions → Run workflow**) to test, build, and publish a full GitHub Release containing `Rustpad_0.2.1_x64-setup.exe`, `Rustpad_0.2.1_x64-portable.exe`, and `RustpadNative_0.2.1_x64-portable.exe` plus `SHA256SUMS.txt`.
-- **[`.github/workflows/native-preview.yml`](./.github/workflows/native-preview.yml)** — Runs automatically on `main` pushes touching `rustpad-native/**` (or via **Actions → Build Native Prototype Preview → Run workflow**) to run `cargo test`, build **`RustpadNative_0.2.1_x64-portable.exe`**, and publish the detailed `v0.2.1-native` GitHub Pre-Release.
+- **[`.github/workflows/release.yml`](./.github/workflows/release.yml)** — Runs automatically on every push to `main` (and on `v*` tags or manual workflow run) to test, build, and publish all **4 executables** (`Rustpad_0.2.1_x64-setup.exe`, `Rustpad_0.2.1_x64-portable.exe`, `RustpadNative_0.2.1_x64-setup.exe`, and `RustpadNative_0.2.1_x64-portable.exe` plus `SHA256SUMS.txt`) cleanly tagged as **Latest** on GitHub Releases.
+- **[`.github/workflows/native-preview.yml`](./.github/workflows/native-preview.yml)** — Manual workflow to run standalone Pure-Rust unit tests and package the native installer & portable `.exe` as workflow artifacts.
 
-To **Authenticode-sign** the `.exe` and installer in `release.yml` (never commit certificates or private keys to Git):
+To **Authenticode-sign** all four executables in `release.yml` (never commit certificates or private keys to Git):
 
 1. Obtain a Windows code-signing certificate (`.pfx`) from a trusted CA (or use a cloud signing service / SignPath for open-source projects).
 2. Add these secrets under **GitHub Repository → Settings → Secrets and variables → Actions**:
    - `WINDOWS_CERTIFICATE` — Base64-encoded `.pfx` certificate
    - `WINDOWS_CERTIFICATE_PASSWORD` — Certificate password
-3. Push a release tag (`git tag v0.2.1 && git push origin v0.2.1`). The workflow builds, optionally signs when those secrets are configured, and publishes the detailed GitHub Release.
+3. Push updates to `main` (or push tag `v0.2.1`). The workflow builds, optionally signs when those secrets are configured, and updates the **Latest** GitHub Release automatically.
 
 ### Live Web Preview (GitHub Pages) & Search Metadata
 

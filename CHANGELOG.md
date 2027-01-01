@@ -1,10 +1,10 @@
 # Changelog
 
-## [0.2.1] — Low-Memory WebView2 Trim & Pure-Rust Native Preview
+## [0.2.1] — Dual-Edition Windows 11 Release (Low-Memory WebView2 & Pure-Rust Native)
 
 ### Added
-- **Standalone Pure-Rust Prototype (`rustpad-native/`)** — separate single-process desktop preview built with **Slint (`fluent-dark`) + `ropey` + `syntect` + `pulldown-cmark`**, supporting all 25 languages, native Markdown formatting/preview, `UTF-8`/`UTF-8 BOM`/`UTF-16 LE`/`ANSI` encodings, `CRLF`/`LF`/`CR` line endings, Find/Replace with ReDoS guard, atomic `.rustpad.bak` saves, and local session recovery without spawning WebView2 child processes.
-- **Automated GitHub Releases for Track A & Track B** — `.github/workflows/release.yml` packages `Rustpad_0.2.1_x64-setup.exe`, `Rustpad_0.2.1_x64-portable.exe`, and `RustpadNative_0.2.1_x64-portable.exe` together with SHA-256 checksums, while `.github/workflows/native-preview.yml` builds and publishes standalone `v0.2.1-native` pre-releases cleanly on updates to `rustpad-native/`.
+- **Rustpad Native Windows 11 Installer & Shell Parity (`rustpad-native/`)** — standalone single-process Slint Fluent Dark edition (`ropey`, `syntect` 25 languages, native `pulldown-cmark` Markdown preview, exact BOM/ANSI encodings, atomic `.rustpad.bak` saves, and session restore) now ships with an embedded high-DPI `.ico` icon & `0.2.1.0` File Properties metadata, a dedicated Graphite Mica Dark **per-user NSIS installer (`RustpadNative_0.2.1_x64-setup.exe`)**, isolated Windows 11 registration (`RegisteredApplications`, 66 Open With types, `Open with Rustpad Native` Explorer context menu, `New → Text Document`, Start Menu shortcuts, Add/Remove Programs uninstaller, and in-app Settings Repair/Remove controls), and token-authenticated single-instance Explorer tab forwarding.
+- **Unified 4-Asset `Latest` GitHub Releases (`.github/workflows/release.yml`)** — every push to `main` (or `v*` tag / manual dispatch) runs all JS + Rust unit tests, compiles **both** editions (`Rustpad_0.2.1_x64-setup.exe`, `Rustpad_0.2.1_x64-portable.exe`, `RustpadNative_0.2.1_x64-setup.exe`, `RustpadNative_0.2.1_x64-portable.exe` + `SHA256SUMS.txt`), and automatically publishes/updates the release tagged **`Latest`** on GitHub.
 
 ### Changed
 - **Safe WebView2 Overhead Trim (`src-tauri/tauri.conf.json`)** — added conservative `additionalBrowserArgs` to disable background networking, built-in WebOOUI/PDF extensions, SmartScreen overhead, Translate, MediaRouter, and optimize V8 heap size while keeping hardware rendering intact for **Rustpad v0.2.1**.

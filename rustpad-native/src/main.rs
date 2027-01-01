@@ -7,6 +7,8 @@ mod languages;
 mod markdown;
 mod search;
 mod session;
+mod single_instance;
+mod win_integration;
 
 use std::cell::RefCell;
 use std::cmp::{max, min};
@@ -201,29 +203,7 @@ fn normalized_path_eq(a: &str, b: &str) -> bool {
 }
 
 fn read_windows_integration_summary() -> String {
-    #[cfg(windows)]
-    {
-        use winreg::enums::{HKEY_CURRENT_USER, KEY_READ};
-        use winreg::RegKey;
-        let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-        let registered = hkcu
-            .open_subkey_with_flags("Software\\RegisteredApplications", KEY_READ)
-            .and_then(|k| k.get_value::<String, _>("Rustpad"))
-            .is_ok();
-        let shellnew = hkcu
-            .open_subkey_with_flags("Software\\Classes\\.txt\\ShellNew", KEY_READ)
-            .and_then(|k| k.get_value::<String, _>("NullFile"))
-            .is_ok();
-        format!(
-            "Single-process native runtime (zero WebView2 child processes).\nDefault Apps registration: {} · New -> Text Document: {}",
-            if registered { "Present" } else { "Not registered by installer" },
-            if shellnew { "Present" } else { "Not registered" }
-        )
-    }
-    #[cfg(not(windows))]
-    {
-        "Single-process native runtime (non-Windows preview host; Windows 11 Default Apps & Explorer integration run on Windows 11).".to_string()
-    }
+    win_integration::get_summary().format_multiline()
 }
 
 fn sync_ui(ui: &MainWindow, st: &AppState) {
@@ -500,18 +480,60 @@ fn handle_unicode_hex_toggle(tab: &mut DocumentTab) -> bool {
 }
 
 fn main() -> Result<(), slint::PlatformError> {
+    if let Some(code) = win_integration::handle_cli_flags() {
+        std::process::exit(code);
+    }
+
+    let cli_args: Vec<String> = std::env::args().skip(1).collect();
+    if single_instance::try_forward_to_running_instance(&cli_args) {
+        return Ok(());
+    }
+
     let ui = MainWindow::new()?;
     let state = Rc::new(RefCell::new(AppState::new()));
 
     // Open any files passed via CLI arguments on launch
     {
         let mut st = state.borrow_mut();
-        for arg in std::env::args().skip(1) {
+        for arg in &cli_args {
             if !arg.starts_with('-') && !arg.trim().is_empty() {
-                open_path_into_state(&ui, &mut st, Path::new(&arg));
+                open_path_into_state(&ui, &mut st, Path::new(arg));
             }
         }
         sync_ui(&ui, &st);
+    }
+
+    // Listen for secondary Explorer launches and open forwarded files as tabs
+    let _instance_guard = {
+        let ui_w = ui.as_weak();
+        single_instance::start_listener(move |files| {
+            let payload = serde_json::to_string(&files).unwrap_or_else(|_| "[]".to_string());
+            let ui_w2 = ui_w.clone();
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = ui_w2.upgrade() {
+                    ui.window().set_minimized(false);
+                    let _ = ui.window().show();
+                    ui.invoke_process_external_files(SharedString::from(payload));
+                }
+            });
+        })
+    };
+
+    {
+        let ui_w = ui.as_weak();
+        let st_r = Rc::clone(&state);
+        ui.on_process_external_files(move |json_files| {
+            let Some(ui) = ui_w.upgrade() else { return };
+            let files: Vec<String> = serde_json::from_str(json_files.as_str()).unwrap_or_default();
+            if files.is_empty() {
+                return;
+            }
+            let mut st = st_r.borrow_mut();
+            for p in files {
+                open_path_into_state(&ui, &mut st, Path::new(&p));
+            }
+            sync_ui(&ui, &st);
+        });
     }
 
     // Tabs & File Operations
@@ -1193,18 +1215,30 @@ fn main() -> Result<(), slint::PlatformError> {
     {
         let ui_w = ui.as_weak();
         ui.on_open_windows_default_apps(move || {
-            #[cfg(windows)]
-            {
-                let res = std::process::Command::new("explorer.exe")
-                    .arg("ms-settings:defaultapps?registeredAppUser=Rustpad")
-                    .spawn();
-                if let (Err(e), Some(ui)) = (res, ui_w.upgrade()) {
-                    show_toast(&ui, format!("Could not open Windows Default Apps: {e}"), true);
+            if let Err(err) = win_integration::open_default_apps() {
+                if let Some(ui) = ui_w.upgrade() {
+                    show_toast(&ui, err, true);
                 }
             }
-            #[cfg(not(windows))]
+        });
+    }
+    {
+        let ui_w = ui.as_weak();
+        ui.on_repair_windows_integration(move || {
+            let res = win_integration::repair(true);
             if let Some(ui) = ui_w.upgrade() {
-                show_toast(&ui, "Windows Default Apps is only available on Windows 11.", true);
+                ui.set_win_status_summary(SharedString::from(read_windows_integration_summary()));
+                show_toast(&ui, res.message, !res.ok);
+            }
+        });
+    }
+    {
+        let ui_w = ui.as_weak();
+        ui.on_remove_windows_integration(move || {
+            let res = win_integration::remove();
+            if let Some(ui) = ui_w.upgrade() {
+                ui.set_win_status_summary(SharedString::from(read_windows_integration_summary()));
+                show_toast(&ui, res.message, !res.ok);
             }
         });
     }

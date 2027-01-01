@@ -122,6 +122,9 @@ export component MainWindow inherits Window {
     callback close_settings();
     callback change_font_size(int);
     callback open_windows_default_apps();
+    callback repair_windows_integration();
+    callback remove_windows_integration();
+    callback process_external_files(string);
     callback dismiss_toast();
 
     caret_timer := Timer {
@@ -799,7 +802,9 @@ export component MainWindow inherits Window {
                         }
                         HorizontalLayout {
                             spacing: 8px;
-                            Button { text: "Open Windows Default Apps"; clicked => { root.open_windows_default_apps(); } }
+                            Button { text: "Repair / Register"; clicked => { root.repair_windows_integration(); } }
+                            Button { text: "Remove"; clicked => { root.remove_windows_integration(); } }
+                            Button { text: "Windows Default Apps"; clicked => { root.open_windows_default_apps(); } }
                         }
 
                         Rectangle { vertical-stretch: 1; }

@@ -1,22 +1,10 @@
-name: Build Native Prototype Preview
+name: Check & Package Native Edition (Manual)
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'rustpad-native/**'
-      - '.github/workflows/native-preview.yml'
   workflow_dispatch:
-    inputs:
-      publish_release:
-        description: 'Publish/update GitHub Pre-Release for Rustpad Native'
-        type: boolean
-        required: false
-        default: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-native-windows:
@@ -25,7 +13,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Resolve native prototype version & metadata
+      - name: Resolve version
         id: meta
         shell: pwsh
         run: |
@@ -35,17 +23,15 @@ jobs:
           } else {
             throw "Could not parse version from rustpad-native/Cargo.toml"
           }
-          $tag = "v$version-native"
-          $shortSha = "${{ github.sha }}".Substring(0, 7)
           "version=$version" >> $env:GITHUB_OUTPUT
-          "tag=$tag" >> $env:GITHUB_OUTPUT
-          "sha=$shortSha" >> $env:GITHUB_OUTPUT
-          Write-Host "Resolved native preview: Rustpad Native $tag (version $version, commit $shortSha)"
 
       - name: Setup Rust stable
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
+
+      - name: Setup NSIS compiler
+        uses: nsis-dev/setup-nsis@v1
 
       - name: Cache Rust build artifacts
         uses: Swatinem/rust-cache@v2
@@ -55,89 +41,33 @@ jobs:
       - name: Run native Rust unit tests
         run: cargo test --manifest-path rustpad-native/Cargo.toml
 
-      - name: Build single-process Windows x64 prototype
+      - name: Build single-process Windows x64 executable
         run: cargo build --release --manifest-path rustpad-native/Cargo.toml --target x86_64-pc-windows-msvc
 
-      - name: Package portable executable, checksum & detailed release notes
-        id: pkg
+      - name: Package portable executable & NSIS installer
         shell: pwsh
         run: |
           $version = "${{ steps.meta.outputs.version }}"
-          $tag = "${{ steps.meta.outputs.tag }}"
-          $sha = "${{ steps.meta.outputs.sha }}"
           $outDir = "native-assets"
           New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          $outAbs = (Resolve-Path $outDir).Path
 
           $srcExe = "rustpad-native/target/x86_64-pc-windows-msvc/release/rustpad-native.exe"
-          if (-not (Test-Path $srcExe)) {
-            throw "Native prototype binary not found at $srcExe"
-          }
+          $srcAbs = (Resolve-Path $srcExe).Path
+          $portableOut = Join-Path $outAbs "RustpadNative_${version}_x64-portable.exe"
+          Copy-Item $srcAbs $portableOut -Force
 
-          $dstName = "RustpadNative_${version}_x64-portable.exe"
-          $dstPath = Join-Path $outDir $dstName
-          Copy-Item $srcExe $dstPath -Force
+          $setupOut = Join-Path $outAbs "RustpadNative_${version}_x64-setup.exe"
+          makensis.exe /V3 "/DVERSION=$version" "/DEXEPATH=$srcAbs" "/DOUTFILE=$setupOut" "rustpad-native/installer/rustpad-native.nsi"
+          if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
 
-          $hash = (Get-FileHash -Path $dstPath -Algorithm SHA256).Hash.ToLower()
-          $sizeMb = [Math]::Round((Get-Item $dstPath).Length / 1MB, 2)
-          "$hash  $dstName" | Out-File -FilePath (Join-Path $outDir "SHA256SUMS.txt") -Encoding ascii
-          Write-Host "Built $dstName ($sizeMb MB) SHA-256: $hash"
-          "portable_name=$dstName" >> $env:GITHUB_OUTPUT
+          Get-FileHash -Path (Get-ChildItem $outAbs -Filter "*.exe").FullName -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } |
+            Out-File -FilePath (Join-Path $outAbs "SHA256SUMS.txt") -Encoding ascii
 
-          $notes = @"
-          # Rustpad Native v$version — Single-Process Pure-Rust Preview
-
-          Experimental **single-process** native Windows 11 desktop preview of **Rustpad**, built purely in Rust without Tauri or WebView2 child processes (zero ``msedgewebview2.exe`` processes in Task Manager).
-
-          > This pre-release runs alongside **Rustpad v$version** (Tauri 2 + trimmed WebView2) so you can benchmark speed, UI sharpness, and Task Manager RAM side by side.
-
-          ## Downloads (Windows 11 x64)
-
-          | Asset | Description | Size | SHA-256 |
-          | :--- | :--- | :---: | :--- |
-          | ``$dstName`` | Standalone single-process portable executable (Slint Fluent Dark + ``ropey`` + ``syntect``) | $sizeMb MB | ``$hash`` |
-          | ``SHA256SUMS.txt`` | Checksum manifest for integrity verification | — | — |
-
-          **Note:** Unsigned preview build. Windows SmartScreen may show *Unknown publisher* on first launch — click **More info → Run anyway**, or verify the SHA-256 checksum below:
-
-          ``````powershell
-          Get-FileHash .\$dstName -Algorithm SHA256
-          ``````
-
-          ## What's Inside This Native Build
-          - **Single-process UI:** Slint ``fluent-dark`` styled in Graphite Mica Dark (``#191a1e`` / ``#202124`` / ``#d97757``) with closable tabs, status bar, Find & Replace, Go To Line (``Ctrl+G``), and Settings.
-          - **Fast text engine:** ``ropey::Rope`` with 200-step undo/redo, pixel-accurate caret & selection positioning, and virtualized visible-line rendering.
-          - **25 Languages:** Full 66-extension syntax catalog with ``syntect`` viewport highlighting and smart plain-text / log line-number defaults.
-          - **Contextual Markdown Tools & Safe Preview:** Formatting bar + ``pulldown-cmark`` native block preview (zero HTML/script execution).
-          - **Data Integrity & Privacy:** Lossless ``UTF-8``, ``UTF-8 BOM``, ``UTF-16 LE``, and ``ANSI`` + ``CRLF``/``LF``/``CR`` round-trips, exclusive atomic ``.rustpad.bak`` saves, 50 MB guard, local session restore in ``%LocalAppData%\RustpadNative``, 100% offline, zero AI, zero telemetry, Auto-updater Off.
-
-          ## Verification & Metadata
-          - **Build:** Commit ``$sha`` · Version ``$version`` (pre-release tag ``$tag``)
-          - **Checks:** ``cargo test --manifest-path rustpad-native/Cargo.toml`` passed prior to packaging
-          - **Previous version:** Upgraded from ``v0.2.0``
-
-          ---
-          Created by **Naibur Shakib**.
-          "@
-
-          $notes | Out-File -FilePath "native-release-notes.md" -Encoding utf8
-
-      - name: Upload portable native prototype artifact
+      - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
           name: RustpadNative-${{ steps.meta.outputs.version }}-windows-x64
           path: native-assets/*
           retention-days: 30
-
-      - name: Publish detailed GitHub Pre-Release
-        if: github.event_name != 'workflow_dispatch' || inputs.publish_release != false
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.meta.outputs.tag }}
-          name: Rustpad Native v${{ steps.meta.outputs.version }} — Single-Process Pure-Rust Preview
-          target_commitish: ${{ github.sha }}
-          body_path: native-release-notes.md
-          prerelease: true
-          make_latest: false
-          files: |
-            native-assets/*.exe
-            native-assets/SHA256SUMS.txt

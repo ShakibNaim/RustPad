@@ -2,6 +2,8 @@ name: Build & Publish Windows Release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*'
   workflow_dispatch:
@@ -19,6 +21,10 @@ on:
 
 permissions:
   contents: write
+
+concurrency:
+  group: windows-release
+  cancel-in-progress: false
 
 jobs:
   build-windows:
@@ -56,6 +62,9 @@ jobs:
         with:
           targets: x86_64-pc-windows-msvc
 
+      - name: Setup NSIS compiler
+        uses: nsis-dev/setup-nsis@v1
+
       - name: Cache Rust build artifacts
         uses: Swatinem/rust-cache@v2
         with:
@@ -78,50 +87,62 @@ jobs:
       - name: Run pure-Rust native unit tests
         run: cargo test --manifest-path rustpad-native/Cargo.toml
 
-      - name: Build Windows 11 x64 release & NSIS installer (Track A)
+      - name: Build Rustpad Tauri installer & portable (Track A)
         run: npx --yes @tauri-apps/cli@2 build --target x86_64-pc-windows-msvc
 
-      - name: Build pure-Rust single-process executable (Track B)
+      - name: Build Rustpad Native single-process executable (Track B)
         run: cargo build --release --manifest-path rustpad-native/Cargo.toml --target x86_64-pc-windows-msvc
 
-      - name: Package installer & portable executables
+      - name: Package all 4 executables (Setup + Portable for both editions)
         id: pkg
         shell: pwsh
         run: |
           $version = "${{ steps.meta.outputs.version }}"
           $outDir = "release-assets"
           New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          $outAbs = (Resolve-Path $outDir).Path
 
+          # Track A: Rustpad (Tauri 2 + Trimmed WebView2) Setup & Portable
           $nsisDir = "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis"
           $nsisExe = Get-ChildItem -Path $nsisDir -Filter "*-setup.exe" | Select-Object -First 1
           if (-not $nsisExe) {
             $nsisExe = Get-ChildItem -Path $nsisDir -Filter "*.exe" | Select-Object -First 1
           }
           if (-not $nsisExe) {
-            throw "NSIS installer not found in $nsisDir"
+            throw "Tauri NSIS installer not found in $nsisDir"
           }
           $setupName = "Rustpad_${version}_x64-setup.exe"
-          Copy-Item $nsisExe.FullName (Join-Path $outDir $setupName) -Force
+          Copy-Item $nsisExe.FullName (Join-Path $outAbs $setupName) -Force
 
           $portableSrc = "src-tauri/target/x86_64-pc-windows-msvc/release/rustpad.exe"
           if (-not (Test-Path $portableSrc)) {
-            throw "Portable executable not found at $portableSrc"
+            throw "Tauri portable executable not found at $portableSrc"
           }
           $portableName = "Rustpad_${version}_x64-portable.exe"
-          Copy-Item $portableSrc (Join-Path $outDir $portableName) -Force
+          Copy-Item $portableSrc (Join-Path $outAbs $portableName) -Force
 
+          # Track B: Rustpad Native (Pure Rust + Slint Fluent Dark) Portable & Setup
           $nativeSrc = "rustpad-native/target/x86_64-pc-windows-msvc/release/rustpad-native.exe"
           if (-not (Test-Path $nativeSrc)) {
             throw "Pure-Rust native executable not found at $nativeSrc"
           }
-          $nativeName = "RustpadNative_${version}_x64-portable.exe"
-          Copy-Item $nativeSrc (Join-Path $outDir $nativeName) -Force
+          $nativeAbs = (Resolve-Path $nativeSrc).Path
+          $nativePortableName = "RustpadNative_${version}_x64-portable.exe"
+          Copy-Item $nativeAbs (Join-Path $outAbs $nativePortableName) -Force
+
+          $nativeSetupName = "RustpadNative_${version}_x64-setup.exe"
+          $nativeSetupOut = Join-Path $outAbs $nativeSetupName
+          makensis.exe /V3 "/DVERSION=$version" "/DEXEPATH=$nativeAbs" "/DOUTFILE=$nativeSetupOut" "rustpad-native/installer/rustpad-native.nsi"
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $nativeSetupOut)) {
+            throw "NSIS failed to build $nativeSetupName (exit $LASTEXITCODE)"
+          }
 
           "setup_name=$setupName" >> $env:GITHUB_OUTPUT
           "portable_name=$portableName" >> $env:GITHUB_OUTPUT
-          "native_name=$nativeName" >> $env:GITHUB_OUTPUT
+          "native_setup_name=$nativeSetupName" >> $env:GITHUB_OUTPUT
+          "native_portable_name=$nativePortableName" >> $env:GITHUB_OUTPUT
 
-      - name: Sign Windows executables (optional when certificate secrets are configured)
+      - name: Sign all 4 Windows executables (optional when certificate secrets are configured)
         id: sign
         env:
           WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
@@ -129,7 +150,7 @@ jobs:
         shell: pwsh
         run: |
           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE)) {
-            Write-Host "No WINDOWS_CERTIFICATE secret configured — publishing unsigned build."
+            Write-Host "No WINDOWS_CERTIFICATE secret configured — publishing unsigned builds."
             "signed=false" >> $env:GITHUB_OUTPUT
             exit 0
           }
@@ -156,7 +177,8 @@ jobs:
           $sha = "${{ steps.meta.outputs.sha }}"
           $setupName = "${{ steps.pkg.outputs.setup_name }}"
           $portableName = "${{ steps.pkg.outputs.portable_name }}"
-          $nativeName = "${{ steps.pkg.outputs.native_name }}"
+          $nativeSetupName = "${{ steps.pkg.outputs.native_setup_name }}"
+          $nativePortableName = "${{ steps.pkg.outputs.native_portable_name }}"
           $signed = "${{ steps.sign.outputs.signed }}"
 
           $sumLines = @()
@@ -166,12 +188,13 @@ jobs:
             $sumLines += "$hash  $($file.Name)"
             if ($file.Name -eq $setupName) { $setupHash = $hash; $setupSize = "$sizeMb MB" }
             if ($file.Name -eq $portableName) { $portableHash = $hash; $portableSize = "$sizeMb MB" }
-            if ($file.Name -eq $nativeName) { $nativeHash = $hash; $nativeSize = "$sizeMb MB" }
+            if ($file.Name -eq $nativeSetupName) { $nativeSetupHash = $hash; $nativeSetupSize = "$sizeMb MB" }
+            if ($file.Name -eq $nativePortableName) { $nativePortableHash = $hash; $nativePortableSize = "$sizeMb MB" }
           }
           $sumLines | Out-File -FilePath "release-assets/SHA256SUMS.txt" -Encoding ascii
 
           $signNote = if ($signed -eq "true") {
-            "Authenticode-signed release build."
+            "All four executables are Authenticode-signed."
           } else {
             "**Note:** These builds are currently unsigned. Windows SmartScreen may show an *Unknown publisher* prompt on first launch — click **More info → Run anyway**, or verify any SHA-256 hash below."
           }
@@ -179,39 +202,40 @@ jobs:
           $changelogExcerpt = if (Test-Path "CHANGELOG.md") {
             (Get-Content "CHANGELOG.md" -Raw).Trim()
           } else {
-            "Windows 11 x64 release of Rustpad."
+            "Windows 11 x64 dual-edition release of Rustpad."
           }
 
           $notes = @"
-          # Rustpad $tag — Low-Memory WebView2 & Pure-Rust Native Preview
+          # Rustpad $tag — Dual-Edition Windows 11 Release
 
-          Lightweight, bloat-free, 100% AI-free dark-mode **Windows 11** Notepad alternative — now shipping **both** our production Tauri 2 + trimmed WebView2 edition **and** our experimental single-process pure-Rust native edition side by side.
+          Lightweight, bloat-free, 100% AI-free dark-mode **Windows 11** Notepad alternative — shipping both **Rustpad (Tauri 2 + Trimmed WebView2)** and **Rustpad Native (Single-Process Pure Rust + Slint Fluent Dark)** with dedicated per-user Windows installers and portable executables.
 
           ## Downloads (Windows 11 x64)
 
-          | Asset | Edition | Description | Size | SHA-256 |
-          | :--- | :--- | :--- | :---: | :--- |
-          | ``$setupName`` | Production (Tauri 2 + WebView2) | Recommended NSIS installer (Windows 11 Open With, Default Apps, ``New → Text Document``, trimmed WebView2 overhead) | $setupSize | ``$setupHash`` |
-          | ``$portableName`` | Production (Tauri 2 + WebView2) | Standalone portable executable (no installer needed) | $portableSize | ``$portableHash`` |
-          | ``$nativeName`` | Native Preview (Pure Rust + Slint) | Experimental single-process executable (zero ``msedgewebview2.exe`` child processes, ``ropey`` + 25-language ``syntect`` + native Markdown preview) | $nativeSize | ``$nativeHash`` |
-          | ``SHA256SUMS.txt`` | Verification | Checksum manifest covering all three executables | — | — |
+          | Asset | Edition | Format | Description | Size | SHA-256 |
+          | :--- | :--- | :---: | :--- | :---: | :--- |
+          | ``$nativeSetupName`` | **Rustpad Native** (Pure Rust) | Installer | Single-process Slint Fluent Dark setup (zero WebView2 child processes, Start Menu, 66 Open With types, Default Apps, single-instance tabs, clean uninstaller) | $nativeSetupSize | ``$nativeSetupHash`` |
+          | ``$nativePortableName`` | **Rustpad Native** (Pure Rust) | Portable | Single-process portable executable with embedded icon and optional portable registration | $nativePortableSize | ``$nativePortableHash`` |
+          | ``$setupName`` | **Rustpad** (Tauri 2 + WebView2) | Installer | CodeMirror 6 NSIS installer with trimmed WebView2 flags and full Windows 11 shell integration | $setupSize | ``$setupHash`` |
+          | ``$portableName`` | **Rustpad** (Tauri 2 + WebView2) | Portable | Standalone CodeMirror 6 portable executable (no installer needed) | $portableSize | ``$portableHash`` |
+          | ``SHA256SUMS.txt`` | Verification | Manifest | SHA-256 checksums for all four Windows executables | — | — |
 
           $signNote
 
           ### Which download should I pick?
-          - **Daily driver (most users):** Choose ``$setupName`` for full Windows 11 shell integration, CodeMirror 6 editing, and trimmed WebView2 feature overhead.
-          - **Lowest RAM / single process benchmark:** Try ``$nativeName`` alongside Task Manager to compare pure-Rust single-process memory usage with zero WebView2 runtime processes.
+          - **Want minimum RAM & 1 process in Task Manager?** Install **``$nativeSetupName``** (or run ``$nativePortableName``). Runs purely in native machine code with zero ``msedgewebview2.exe`` processes, 25 languages, native Markdown preview, atomic saves, and full Windows 11 integration.
+          - **Want the mature CodeMirror 6 editor?** Install **``$setupName``** (or run ``$portableName``), upgraded with conservative WebView2 memory-trim flags. Both editions use isolated registry keys and can be installed side by side cleanly.
 
-          ### Verify checksum (PowerShell)
+          ### Verify checksums (PowerShell)
           ``````powershell
+          Get-FileHash .\$nativeSetupName -Algorithm SHA256
           Get-FileHash .\$setupName -Algorithm SHA256
-          Get-FileHash .\$nativeName -Algorithm SHA256
           ``````
 
           ## System Requirements & Privacy
-          - **OS:** Windows 11 x64 (Track A uses built-in WebView2 Runtime; Track B runs directly as native machine code with zero browser processes)
+          - **OS:** Windows 11 x64 (per-user installers require zero UAC Admin elevation)
           - **Build:** Commit ``$sha`` · Version ``$version``
-          - **Privacy:** 100% offline · Zero AI · Zero telemetry · Zero auto-updater network traffic
+          - **Privacy:** 100% offline · Zero AI · Zero telemetry · Auto-updater: Off
 
           ---
 
@@ -230,11 +254,11 @@ jobs:
           path: release-assets/*
           retention-days: 30
 
-      - name: Publish GitHub Release
+      - name: Publish Latest GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
-          name: Rustpad ${{ steps.meta.outputs.tag }} — Low-Memory WebView2 & Pure-Rust Native Preview
+          name: Rustpad ${{ steps.meta.outputs.tag }} — Dual-Edition Windows 11 Release
           target_commitish: ${{ github.sha }}
           body_path: release-notes.md
           draft: ${{ inputs.draft == true }}
