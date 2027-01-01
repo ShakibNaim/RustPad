@@ -168,6 +168,14 @@ pub struct ActionResult {
     pub message: String,
 }
 
+pub fn supported_extensions_list() -> String {
+    SUPPORTED_EXTENSIONS
+        .iter()
+        .map(|s| s.ext)
+        .collect::<Vec<_>>()
+        .join("  ")
+}
+
 pub fn detect_edition() -> String {
     #[cfg(windows)]
     {

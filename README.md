@@ -75,7 +75,7 @@ Windows 11 Notepad gained helpful features like tabs and Markdown—along with b
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-> **Note:** **Rustpad v0.2.1** (`src-tauri/`) is the authoritative Windows 11 desktop release (upgraded from `v0.2.0` with safe WebView2 background-feature & heap flags in `src-tauri/tauri.conf.json`). Running `npm run dev` launches the interactive browser preview using an IndexedDB / File System Access adapter.
+> **Note:** **Rustpad v0.2.2** (`rustpad/`) is the authoritative pure-Rust Windows 11 desktop release featuring the Windows 11 Notepad & gen 1/2 interface, full-page Settings view, and zero WebView2 dependency. Running `npm run dev` launches the interactive browser preview using an IndexedDB / File System Access adapter.
 
 ---
 
@@ -83,6 +83,7 @@ Windows 11 Notepad gained helpful features like tabs and Markdown—along with b
 
 [`rustpad/`](./rustpad/Cargo.toml) builds **Rustpad** with **Slint (`fluent-dark`) + `ropey` + `syntect` + `pulldown-cmark`**, published as both an **NSIS setup installer** and a **portable `.exe`**:
 
+- **Windows 11 Notepad & gen 1/2 interface**: connected browser-style tabs, `File` / `Edit` / `View` menus with `Recent Files`, interactive status bar popovers, `Save / Don't Save / Cancel` confirmation, and full-page card-based **Settings** view
 - **All 25 languages** with lazy viewport highlighting (`syntect`) + plain-text / log line-number defaults
 - **Context-sensitive Markdown tools** + safe native block **Preview** (zero HTML injection)
 - **Full Windows 11 integration**: embedded custom icon & VersionInfo, per-user installer with **Start Menu shortcut**, **Desktop shortcut**, and **Explorer integration** checkboxes, clean uninstaller, 66 Open With file extensions, Default Apps, `Open with Rustpad` context menu, `New → Text Document`, and single-instance tab forwarding
@@ -93,7 +94,7 @@ Windows 11 Notepad gained helpful features like tabs and Markdown—along with b
 # Test and build Rustpad
 cargo test --manifest-path rustpad/Cargo.toml
 cargo build --release --manifest-path rustpad/Cargo.toml
-makensis.exe /DVERSION=0.2.1 rustpad/installer/rustpad.nsi
+makensis.exe /INPUTCHARSET UTF8 /DVERSION=0.2.2 rustpad/installer/rustpad.nsi
 ```
 
 ---
@@ -161,8 +162,8 @@ The installer is output to `src-tauri/target/release/bundle/nsis/`.
 
 [`.github/workflows/release.yml`](./.github/workflows/release.yml) runs automatically on every push to `main` (and on `v*` tags or manual workflow run) to test, build, and publish the **2 latest Windows 11 x64 executables** cleanly tagged as **Latest** on GitHub Releases:
 
-- **`Rustpad_0.2.1_x64-setup.exe`** — Per-user NSIS installer (Start Menu & Desktop shortcut checkboxes, 66 Open With types, Default Apps, `New → Text Document`, right-click menu, single-instance tabs, uninstall-first Reinstall/Uninstall/Cancel flow, and keep/erase user data prompt)
-- **`Rustpad_0.2.1_x64-portable.exe`** — Standalone portable executable
+- **`Rustpad_0.2.2_x64-setup.exe`** — Per-user NSIS installer (Start Menu & Desktop shortcut checkboxes, 66 Open With types, Default Apps, `New → Text Document`, right-click menu, single-instance tabs, uninstall-first Reinstall/Uninstall/Cancel flow, and keep/erase user data prompt)
+- **`Rustpad_0.2.2_x64-portable.exe`** — Standalone portable executable
 - **`SHA256SUMS.txt`** — Checksum manifest
 
 To **Authenticode-sign** both executables (never commit certificates or private keys to Git):
@@ -171,7 +172,7 @@ To **Authenticode-sign** both executables (never commit certificates or private 
 2. Add these secrets under **GitHub Repository → Settings → Secrets and variables → Actions**:
    - `WINDOWS_CERTIFICATE` — Base64-encoded `.pfx` certificate
    - `WINDOWS_CERTIFICATE_PASSWORD` — Certificate password
-3. Push updates to `main` (or push tag `v0.2.1`). The workflow builds, optionally signs when those secrets are configured, and updates the **Latest** GitHub Release automatically.
+3. Push updates to `main` (or push tag `v0.2.2`). The workflow builds, optionally signs when those secrets are configured, and updates the **Latest** GitHub Release automatically.
 
 ### Live Web Preview (GitHub Pages) & Search Metadata
 

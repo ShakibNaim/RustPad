@@ -1,4 +1,4 @@
-import { Button, CheckBox, LineEdit, ScrollView } from "std-widgets.slint";
+import { Button, CheckBox, ComboBox, LineEdit, ScrollView } from "std-widgets.slint";
 
 export struct TabItemData {
     title: string,
@@ -29,14 +29,234 @@ export struct MarkdownBlockData {
     meta: string,
 }
 
+export struct LangOptionData {
+    id: string,
+    label: string,
+    active: bool,
+}
+
+export struct RecentItemData {
+    title: string,
+    path: string,
+}
+
+// ─── Reusable Graphite Mica Dark Primitives ──────────────────────────────────
+
+component MenuRow inherits Rectangle {
+    in property <string> label;
+    in property <string> shortcut: "";
+    in property <bool> checked: false;
+    in property <bool> enabled: true;
+    in property <bool> has_submenu: false;
+    callback clicked();
+
+    height: 27px;
+    border-radius: 3px;
+    background: root.enabled && ta.has-hover ? #33363d : transparent;
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 10px;
+        spacing: 8px;
+
+        Text {
+            width: 14px;
+            text: root.checked ? "✓" : "";
+            color: #d97757;
+            font-size: 12px;
+            font-weight: 700;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.label;
+            color: root.enabled ? #e6e6e8 : #6c7078;
+            font-size: 12px;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: TextOverflow.elide;
+        }
+        if root.shortcut != "" : Text {
+            text: root.shortcut;
+            color: root.enabled ? #8a8d94 : #595c63;
+            font-size: 11px;
+            vertical-alignment: center;
+        }
+        if root.has_submenu : Text {
+            text: "›";
+            color: #8a8d94;
+            font-size: 13px;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component MenuDivider inherits Rectangle {
+    height: 9px;
+    background: transparent;
+    Rectangle {
+        x: 6px;
+        y: 4px;
+        width: parent.width - 12px;
+        height: 1px;
+        background: #34373e;
+    }
+}
+
+component DarkPillButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> accent: false;
+    in property <bool> danger: false;
+    in property <bool> compact: false;
+    callback clicked();
+
+    height: root.compact ? 26px : 30px;
+    min-width: root.compact ? 42px : 72px;
+    border-radius: 5px;
+    background: root.accent
+        ? (ta.has-hover ? #e48a6c : #d97757)
+        : root.danger
+            ? (ta.has-hover ? #e06c7522 : transparent)
+            : (ta.has-hover ? #3a3d45 : #2f3137);
+    border-width: root.danger ? 1px : 0px;
+    border-color: root.danger ? #e06c7573 : transparent;
+
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: root.compact ? 10px : 12px;
+        padding-right: root.compact ? 10px : 12px;
+        Text {
+            text: root.label;
+            color: root.accent ? #141518 : (root.danger ? #e06c75 : #e6e6e8);
+            font-size: root.compact ? 11px : 12px;
+            font-weight: root.accent ? 600 : 500;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component RustToggle inherits Rectangle {
+    in property <bool> checked: false;
+    callback toggled(bool);
+
+    width: 40px;
+    height: 20px;
+    border-radius: 10px;
+    background: root.checked ? #d97757 : #191a1e;
+    border-width: 1px;
+    border-color: root.checked ? #d97757 : #454851;
+
+    ta := TouchArea {
+        clicked => { root.toggled(!root.checked); }
+    }
+
+    Rectangle {
+        x: root.checked ? 22px : 3px;
+        y: 3px;
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        background: root.checked ? #141518 : #a7a9b0;
+    }
+}
+
+component SettingsCard inherits VerticalLayout {
+    in property <string> title;
+    spacing: 8px;
+
+    Text {
+        text: root.title;
+        color: #c9cbd0;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    Rectangle {
+        background: #202124;
+        border-width: 1px;
+        border-color: #32343a;
+        border-radius: 6px;
+        clip: true;
+
+        VerticalLayout {
+            padding: 0px;
+            spacing: 0px;
+            @children
+        }
+    }
+}
+
+component SettingsRow inherits Rectangle {
+    in property <string> label;
+    in property <string> description: "";
+    in property <bool> divider: true;
+
+    min-height: 48px;
+    background: transparent;
+
+    VerticalLayout {
+        padding: 0px;
+        spacing: 0px;
+
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-top: 11px;
+            padding-bottom: 11px;
+            spacing: 16px;
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 2px;
+                alignment: center;
+
+                Text {
+                    text: root.label;
+                    color: #e6e6e8;
+                    font-size: 13px;
+                }
+                if root.description != "" : Text {
+                    text: root.description;
+                    color: #8e9198;
+                    font-size: 11px;
+                    wrap: TextWrap.word-wrap;
+                }
+            }
+
+            HorizontalLayout {
+                alignment: center;
+                spacing: 8px;
+                @children
+            }
+        }
+
+        if root.divider : Rectangle {
+            height: 1px;
+            background: #2c2e34;
+        }
+    }
+}
+
+// ─── Main Window ─────────────────────────────────────────────────────────────
+
 export component MainWindow inherits Window {
     title: root.window_title;
+    icon: @image-url("../../src-tauri/icons/128x128.png");
     preferred-width: 1160px;
     preferred-height: 760px;
     min-width: 560px;
     min-height: 400px;
     background: #191a1e;
-    default-font-family: "Segoe UI Variable";
+    default-font-family: "Segoe UI";
     forward-focus: editor_focus;
 
     // ─── State bound from Rust ───────────────────────────────────────────────
@@ -44,28 +264,58 @@ export component MainWindow inherits Window {
     in-out property <[TabItemData]> tabs: [];
     in-out property <[LineRowData]> visible_lines: [];
     in-out property <[MarkdownBlockData]> markdown_blocks: [];
+    in-out property <[LangOptionData]> language_options: [];
+    in-out property <[RecentItemData]> recent_files: [];
 
     in-out property <int> total_lines: 1;
     in-out property <int> scroll_top_line: 0;
     in-out property <int> cursor_line: 1;
     in-out property <int> cursor_col: 1;
     in-out property <int> char_count: 0;
-    in-out property <int> editor_font_size: 14;
+    in-out property <int> word_count: 0;
+    in-out property <int> selected_chars: 0;
+    in-out property <bool> has_file_path: false;
+
+    // Appearance & Editor Preferences
     in-out property <string> editor_font_family: "Cascadia Mono";
+    in-out property <int> editor_font_size: 14;
+    in-out property <int> line_height_pct: 158;
+    in-out property <int> zoom_percent: 100;
     in-out property <bool> show_line_numbers: false;
+    in-out property <string> line_numbers_policy: "auto"; // "auto" | "on" | "off"
     in-out property <bool> word_wrap: false;
+    in-out property <int> tab_size: 4;
+    in-out property <bool> indent_with_spaces: true;
+    in-out property <bool> show_status_bar: true;
+    in-out property <bool> show_markdown_toolbar: true;
+    in-out property <string> startup_behavior: "restore"; // "restore" | "new"
+    in-out property <string> default_encoding_label: "UTF-8";
+    in-out property <string> default_line_ending_label: "CRLF (Windows)";
+    in-out property <bool> recovery_enabled: true;
+
+    // Active Document Status
     in-out property <bool> is_markdown_tab: false;
     in-out property <bool> markdown_preview_mode: false;
     in-out property <bool> ambiguous_encoding_banner: false;
+    in-out property <bool> mixed_line_endings: false;
     in-out property <bool> read_only: false;
-
     in-out property <string> language_label: "Plain Text";
     in-out property <string> encoding_label: "UTF-8";
     in-out property <string> line_ending_label: "CRLF";
     in-out property <string> toast_text: "";
     in-out property <bool> toast_error: false;
 
-    // Overlays
+    // Navigation & Overlay State
+    in-out property <string> active_menu: ""; // "" | "file" | "edit" | "view"
+    in-out property <bool> recent_submenu_open: false;
+    in-out property <string> active_popover: ""; // "" | "zoom" | "eol" | "encoding" | "lang"
+    in-out property <string> lang_filter: "";
+
+    in-out property <bool> tab_menu_open: false;
+    in-out property <int> tab_menu_index: 0;
+    in-out property <length> tab_menu_x: 0px;
+    in-out property <length> tab_menu_y: 40px;
+
     in-out property <bool> find_open: false;
     in-out property <bool> replace_open: false;
     in-out property <string> find_query: "";
@@ -77,23 +327,74 @@ export component MainWindow inherits Window {
 
     in-out property <bool> goto_open: false;
     in-out property <string> goto_input: "";
+    in-out property <bool> shortcuts_open: false;
+
+    in-out property <bool> confirm_close_open: false;
+    in-out property <string> confirm_close_title: "";
+    in-out property <string> confirm_close_subtitle: "";
 
     in-out property <bool> settings_open: false;
-    in-out property <string> win_status_summary: "";
     in-out property <bool> caret_blink_on: true;
+
+    // Windows 11 Integration Diagnostics
+    in-out property <bool> win_supported: false;
+    in-out property <string> win_edition: "non-windows";
+    in-out property <string> win_owner: "None";
+    in-out property <bool> win_app_registered: false;
+    in-out property <bool> win_context_menu: false;
+    in-out property <bool> win_new_txt: false;
+    in-out property <int> win_ext_count: 0;
+    in-out property <int> win_ext_total: 66;
+    in-out property <string> win_ext_list: "";
+    in-out property <bool> win_show_extensions: false;
+    in-out property <bool> win_confirm_portable: false;
 
     // ─── Callbacks into Rust ─────────────────────────────────────────────────
     callback new_tab();
     callback open_file();
+    callback open_recent(string);
+    callback clear_recent();
     callback save_file();
     callback save_file_as();
+    callback save_all_files();
+    callback revert_file();
     callback select_tab(int);
     callback close_tab(int);
-    callback cycle_language();
-    callback cycle_encoding();
-    callback cycle_line_ending();
+    callback close_other_tabs(int);
+    callback close_tabs_right(int);
+    callback close_all_tabs();
+    callback duplicate_tab(int);
+    callback copy_tab_name(int);
+
+    callback confirm_save_and_close();
+    callback confirm_discard_and_close();
+    callback confirm_cancel_close();
+
+    callback set_language(string);
+    callback set_encoding(string);
+    callback set_line_ending(string);
+    callback set_zoom(int);
+    callback change_zoom(int);
+    callback filter_languages(string);
+
     callback toggle_line_numbers();
+    callback set_line_numbers_policy(string);
     callback toggle_word_wrap();
+    callback set_word_wrap(bool);
+    callback set_font_family(string);
+    callback set_font_size(int);
+    callback set_line_height_pct(int);
+    callback set_tab_size(int);
+    callback set_indent_with_spaces(bool);
+    callback set_show_status_bar(bool);
+    callback set_show_markdown_toolbar(bool);
+    callback set_startup_behavior(string);
+    callback set_default_encoding(string);
+    callback set_default_line_ending(string);
+    callback set_recovery_enabled(bool);
+    callback reset_preferences();
+    callback clear_session_data();
+
     callback toggle_markdown_preview();
     callback format_markdown(string);
 
@@ -102,6 +403,14 @@ export component MainWindow inherits Window {
     callback editor_scroll_lines(int);
     callback undo_edit();
     callback redo_edit();
+    callback cut_edit();
+    callback copy_edit();
+    callback paste_edit();
+    callback delete_edit();
+    callback select_all_edit();
+    callback insert_timestamp();
+    callback match_bracket();
+    callback unicode_hex_toggle();
 
     callback open_find(bool);
     callback close_find();
@@ -120,133 +429,183 @@ export component MainWindow inherits Window {
 
     callback open_settings();
     callback close_settings();
-    callback change_font_size(int);
+    callback refresh_windows_integration();
     callback open_windows_default_apps();
-    callback repair_windows_integration();
+    callback repair_windows_integration(bool);
     callback remove_windows_integration();
     callback process_external_files(string);
     callback dismiss_toast();
 
     caret_timer := Timer {
         interval: 530ms;
-        running: !root.find_open && !root.goto_open && !root.settings_open && !root.markdown_preview_mode;
+        running: !root.find_open && !root.goto_open && !root.settings_open && !root.shortcuts_open && !root.confirm_close_open && !root.markdown_preview_mode && root.active_menu == "" && root.active_popover == "" && !root.tab_menu_open;
         triggered => {
             root.caret_blink_on = !root.caret_blink_on;
         }
     }
 
-    // Approximate character cell width measurer for mouse click hit-testing
+    property <int> effective_font_px: max(9, round(root.editor_font_size * root.zoom_percent / 100.0));
+    property <length> line_height: max(18px, round(root.effective_font_px * root.line_height_pct / 100.0) * 1px);
+
     char_probe := Text {
         visible: false;
         text: "0000000000";
         font-family: root.editor_font_family;
-        font-size: root.editor_font_size * 1px;
+        font-size: root.effective_font_px * 1px;
     }
-
-    property <length> line_height: (root.editor_font_size + 8) * 1px;
     property <float> avg_char_px: max(6.0, (char_probe.preferred-width / 1px) / 10.0);
 
+    // ─── Primary Vertical Shell ──────────────────────────────────────────────
     VerticalLayout {
+        width: 100%;
+        height: 100%;
         spacing: 0px;
         padding: 0px;
 
-        // ─── Top Bar: Wordmark + Tabs + Quick Actions ────────────────────────
+        // 1. Tab Strip (40px · #141518 · exact gen 1/2 layout)
         Rectangle {
             height: 40px;
-            background: #202124;
+            background: #141518;
 
             HorizontalLayout {
-                padding-left: 12px;
-                padding-right: 10px;
-                spacing: 8px;
+                padding-left: 10px;
+                padding-right: 8px;
+                spacing: 4px;
 
-                // Wordmark: Rust (orange) + pad (white)
-                HorizontalLayout {
-                    spacing: 0px;
-                    alignment: center;
-                    Text {
-                        text: "Rust";
-                        color: #d97757;
-                        font-size: 15px;
-                        font-weight: 700;
-                        vertical-alignment: center;
-                    }
-                    Text {
-                        text: "pad";
-                        color: #f0f0f2;
-                        font-size: 15px;
-                        font-weight: 700;
-                        vertical-alignment: center;
+                // Subtle Rustpad wordmark
+                Rectangle {
+                    width: 68px;
+                    height: 100%;
+                    background: transparent;
+                    HorizontalLayout {
+                        padding-left: 6px;
+                        spacing: 0px;
+                        alignment: start;
+                        Text {
+                            text: "Rust";
+                            color: #d97757;
+                            font-size: 13px;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: "pad";
+                            color: #f0f0f2;
+                            font-size: 13px;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                        }
                     }
                 }
 
-                // Tab Strip
+                // Connected browser-style tabs
                 ScrollView {
                     horizontal-stretch: 1;
-                    height: 36px;
+                    height: 40px;
 
                     HorizontalLayout {
-                        spacing: 4px;
-                        padding-top: 5px;
-                        padding-bottom: 3px;
+                        padding-top: 6px;
+                        padding-bottom: 0px;
+                        spacing: 2px;
+                        alignment: start;
 
                         for tab[idx] in root.tabs : Rectangle {
-                            height: 28px;
-                            min-width: 112px;
+                            height: 34px;
+                            min-width: 120px;
                             max-width: 210px;
+                            background: (!root.settings_open && tab.active)
+                                ? #202124
+                                : (tab_ta.has-hover ? #1c1d21 : transparent);
+                            border-width: (!root.settings_open && tab.active) ? 1px : 0px;
+                            border-color: #32343a;
                             border-radius: 6px;
-                            background: tab.active ? #191a1e : (tab_ta.has-hover ? #282a30 : transparent);
-                            border-width: tab.active ? 1px : 0px;
-                            border-color: #2f3136;
+
+                            // Square off bottom corners so active tab blends flush into menu bar
+                            if !root.settings_open && tab.active : Rectangle {
+                                x: 0px;
+                                y: parent.height - 8px;
+                                width: parent.width;
+                                height: 8px;
+                                background: #202124;
+                            }
+
+                            // 2px Rust top edge on active tab
+                            if !root.settings_open && tab.active : Rectangle {
+                                x: 2px;
+                                y: 0px;
+                                width: parent.width - 4px;
+                                height: 2px;
+                                border-radius: 1px;
+                                background: #d97757;
+                            }
 
                             HorizontalLayout {
-                                padding-left: 10px;
+                                padding-left: 11px;
                                 padding-right: 6px;
                                 spacing: 6px;
 
                                 tab_ta := TouchArea {
                                     horizontal-stretch: 1;
                                     clicked => {
+                                        root.active_menu = "";
+                                        root.active_popover = "";
+                                        root.tab_menu_open = false;
+                                        root.close_settings();
                                         root.select_tab(idx);
                                         editor_focus.focus();
                                     }
-
-                                    HorizontalLayout {
-                                        spacing: 5px;
-                                        if tab.dirty : Rectangle {
-                                            width: 6px;
-                                            height: 6px;
-                                            y: (parent.height - self.height) / 2;
-                                            border-radius: 3px;
-                                            background: #d97757;
+                                    pointer-event(event) => {
+                                        if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                                            root.active_menu = "";
+                                            root.active_popover = "";
+                                            root.tab_menu_index = idx;
+                                            root.tab_menu_x = min(self.absolute-position.x + self.mouse-x, root.width - 196px);
+                                            root.tab_menu_y = self.absolute-position.y + self.mouse-y;
+                                            root.tab_menu_open = true;
                                         }
+                                        if (event.kind == PointerEventKind.down && event.button == PointerEventButton.middle) {
+                                            root.close_tab(idx);
+                                        }
+                                    }
+                                    HorizontalLayout {
                                         Text {
                                             text: tab.title;
-                                            color: tab.active ? #f0f0f2 : #9aa0a6;
+                                            color: (!root.settings_open && tab.active) ? #f0f0f2 : #9b9da3;
                                             font-size: 12px;
+                                            font-weight: 500;
                                             vertical-alignment: center;
                                             overflow: TextOverflow.elide;
                                         }
                                     }
                                 }
 
+                                // Dirty dot or × close button
                                 Rectangle {
-                                    width: 18px;
-                                    height: 18px;
+                                    width: 20px;
+                                    height: 20px;
                                     y: (parent.height - self.height) / 2;
                                     border-radius: 4px;
-                                    background: close_ta.has-hover ? #343740 : transparent;
+                                    background: close_ta.has-hover ? #32343a : transparent;
 
                                     close_ta := TouchArea {
                                         clicked => {
+                                            root.tab_menu_open = false;
                                             root.close_tab(idx);
                                             editor_focus.focus();
                                         }
                                     }
 
-                                    Text {
+                                    if tab.dirty && !close_ta.has-hover : Rectangle {
+                                        x: 7px;
+                                        y: 7px;
+                                        width: 6px;
+                                        height: 6px;
+                                        border-radius: 3px;
+                                        background: #d97757;
+                                    }
+                                    if !tab.dirty || close_ta.has-hover : Text {
                                         text: "×";
-                                        color: #9aa0a6;
+                                        color: close_ta.has-hover ? #f0f0f2 : #8a8d94;
                                         font-size: 13px;
                                         horizontal-alignment: center;
                                         vertical-alignment: center;
@@ -257,19 +616,21 @@ export component MainWindow inherits Window {
 
                         // "+" New Tab button
                         Rectangle {
-                            width: 28px;
-                            height: 28px;
-                            border-radius: 6px;
-                            background: new_tab_ta.has-hover ? #2b2d34 : transparent;
+                            width: 30px;
+                            height: 30px;
+                            y: 2px;
+                            border-radius: 5px;
+                            background: new_tab_ta.has-hover ? #24262b : transparent;
                             new_tab_ta := TouchArea {
                                 clicked => {
+                                    root.close_settings();
                                     root.new_tab();
                                     editor_focus.focus();
                                 }
                             }
                             Text {
                                 text: "+";
-                                color: #f0f0f2;
+                                color: new_tab_ta.has-hover ? #f0f0f2 : #9b9da3;
                                 font-size: 16px;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
@@ -278,610 +639,1688 @@ export component MainWindow inherits Window {
                     }
                 }
 
-                // Right Command Strip (compact, zero clutter)
-                HorizontalLayout {
-                    spacing: 4px;
-                    padding-top: 6px;
-                    padding-bottom: 6px;
+                // Far-right Settings gear button
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    y: 6px;
+                    border-radius: 5px;
+                    background: root.settings_open
+                        ? #d9775729
+                        : (gear_ta.has-hover ? #24262b : transparent);
 
-                    Button { text: "Open"; clicked => { root.open_file(); editor_focus.focus(); } }
-                    Button { text: "Save"; clicked => { root.save_file(); editor_focus.focus(); } }
-                    Button { text: "Find"; clicked => { root.open_find(false); } }
-                    Button { text: "Settings"; clicked => { root.open_settings(); } }
+                    gear_ta := TouchArea {
+                        clicked => {
+                            root.active_menu = "";
+                            root.active_popover = "";
+                            root.tab_menu_open = false;
+                            if (root.settings_open) {
+                                root.close_settings();
+                                editor_focus.focus();
+                            } else {
+                                root.open_settings();
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: "⚙";
+                        color: root.settings_open ? #e48a6c : (gear_ta.has-hover ? #f0f0f2 : #9b9da3);
+                        font-size: 14px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
                 }
             }
         }
+        Rectangle { height: 1px; background: #292b31; }
 
-        // Bottom hairline under header
-        Rectangle { height: 1px; background: #2f3136; }
-
-        // ─── Context-Sensitive Markdown Bar (ONLY on Markdown tabs) ─────────
-        if root.is_markdown_tab : Rectangle {
-            height: 36px;
-            background: #1d1e22;
-
-            HorizontalLayout {
-                padding-left: 12px;
-                padding-right: 12px;
-                padding-top: 4px;
-                padding-bottom: 4px;
-                spacing: 6px;
-
-                Button { text: "B"; enabled: !root.markdown_preview_mode; clicked => { root.format_markdown("bold"); editor_focus.focus(); } }
-                Button { text: "I"; enabled: !root.markdown_preview_mode; clicked => { root.format_markdown("italic"); editor_focus.focus(); } }
-                Button { text: "H1"; enabled: !root.markdown_preview_mode; clicked => { root.format_markdown("h1"); editor_focus.focus(); } }
-                Button { text: "Code"; enabled: !root.markdown_preview_mode; clicked => { root.format_markdown("code"); editor_focus.focus(); } }
-                Button { text: "List"; enabled: !root.markdown_preview_mode; clicked => { root.format_markdown("list"); editor_focus.focus(); } }
-                Button { text: "Link"; enabled: !root.markdown_preview_mode; clicked => { root.format_markdown("link"); editor_focus.focus(); } }
-
-                Rectangle { horizontal-stretch: 1; }
-
-                Button {
-                    text: root.markdown_preview_mode ? "Raw Source" : "Formatted Preview";
-                    clicked => { root.toggle_markdown_preview(); }
-                }
-            }
-        }
-        if root.is_markdown_tab : Rectangle { height: 1px; background: #2f3136; }
-
-        // ─── Ambiguous Legacy Encoding Warning Banner ───────────────────────
-        if root.ambiguous_encoding_banner : Rectangle {
+        // 2. Classic Windows 11 Notepad Menu Bar (32px · #202124)
+        if !root.settings_open : Rectangle {
             height: 32px;
-            background: #2b221e;
+            background: #202124;
+
             HorizontalLayout {
-                padding-left: 14px;
-                padding-right: 14px;
-                spacing: 10px;
-                Text {
-                    text: "Legacy ANSI encoding guessed (ambiguous bytes). Verify characters or switch encoding before saving.";
-                    color: #f0c2a8;
-                    font-size: 12px;
-                    vertical-alignment: center;
-                    horizontal-stretch: 1;
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 2px;
+                alignment: start;
+
+                // File trigger
+                Rectangle {
+                    width: 40px;
+                    height: 24px;
+                    y: 4px;
+                    border-radius: 4px;
+                    background: root.active_menu == "file" ? #2f3137 : (m_file_ta.has-hover ? #2a2c32 : transparent);
+                    m_file_ta := TouchArea {
+                        clicked => {
+                            root.active_popover = "";
+                            root.tab_menu_open = false;
+                            root.recent_submenu_open = false;
+                            root.active_menu = root.active_menu == "file" ? "" : "file";
+                        }
+                    }
+                    Text {
+                        text: "File";
+                        color: root.active_menu == "file" ? #f0f0f2 : #c9cbd0;
+                        font-size: 12px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
                 }
-                Button { text: "Switch Encoding"; clicked => { root.cycle_encoding(); } }
+
+                // Edit trigger
+                Rectangle {
+                    width: 40px;
+                    height: 24px;
+                    y: 4px;
+                    border-radius: 4px;
+                    background: root.active_menu == "edit" ? #2f3137 : (m_edit_ta.has-hover ? #2a2c32 : transparent);
+                    m_edit_ta := TouchArea {
+                        clicked => {
+                            root.active_popover = "";
+                            root.tab_menu_open = false;
+                            root.recent_submenu_open = false;
+                            root.active_menu = root.active_menu == "edit" ? "" : "edit";
+                        }
+                    }
+                    Text {
+                        text: "Edit";
+                        color: root.active_menu == "edit" ? #f0f0f2 : #c9cbd0;
+                        font-size: 12px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+
+                // View trigger
+                Rectangle {
+                    width: 44px;
+                    height: 24px;
+                    y: 4px;
+                    border-radius: 4px;
+                    background: root.active_menu == "view" ? #2f3137 : (m_view_ta.has-hover ? #2a2c32 : transparent);
+                    m_view_ta := TouchArea {
+                        clicked => {
+                            root.active_popover = "";
+                            root.tab_menu_open = false;
+                            root.recent_submenu_open = false;
+                            root.active_menu = root.active_menu == "view" ? "" : "view";
+                        }
+                    }
+                    Text {
+                        text: "View";
+                        color: root.active_menu == "view" ? #f0f0f2 : #c9cbd0;
+                        font-size: 12px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
             }
         }
+        if !root.settings_open : Rectangle { height: 1px; background: #2b2d33; }
 
-        // ─── Main Workspace (Editor Canvas OR Markdown Preview) ──────────────
+        // 3. Main Workspace Switcher (#191a1e Graphite Mica Dark)
         Rectangle {
             vertical-stretch: 1;
             background: #191a1e;
             clip: true;
 
-            editor_focus := FocusScope {
+            // ─── EDITOR VIEW ─────────────────────────────────────────────────
+            if !root.settings_open : VerticalLayout {
                 width: 100%;
                 height: 100%;
+                spacing: 0px;
 
-                key-pressed(event) => {
-                    if (root.markdown_preview_mode || root.find_open || root.goto_open || root.settings_open) {
-                        return reject;
-                    }
-                    root.caret_blink_on = true;
-                    if (event.text == Key.Backspace) {
-                        return root.editor_key_pressed("backspace", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                    }
-                    if (event.text == Key.Delete) {
-                        return root.editor_key_pressed("delete", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                    }
-                    if (event.text == Key.Return) {
-                        return root.editor_key_pressed("return", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                    }
-                    if (event.text == Key.Tab) {
-                        return root.editor_key_pressed("tab", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                    }
-                    if (event.text == Key.Escape) {
-                        return root.editor_key_pressed("escape", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                    }
-                    if (event.text == Key.LeftArrow) {
-                        return root.editor_key_pressed("left", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                    }
-                    if (event.text == Key.RightArrow) {
-                        return root.editor_key_pressed("right", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                    }
-                    if (event.text == Key.UpArrow) {
-                        return root.editor_key_pressed("up", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                    }
-                    if (event.text == Key.DownArrow) {
-                        return root.editor_key_pressed("down", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                    }
-                    if (event.text == Key.Home) {
-                        return root.editor_key_pressed("home", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                    }
-                    if (event.text == Key.End) {
-                        return root.editor_key_pressed("end", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                    }
-                    if (event.text == Key.PageUp) {
-                        return root.editor_key_pressed("pageup", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                    }
-                    if (event.text == Key.PageDown) {
-                        return root.editor_key_pressed("pagedown", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                    }
-                    return root.editor_key_pressed("char", event.text, event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
-                }
+                // Contextual Markdown Toolbar (shown ONLY on Markdown tabs)
+                if root.is_markdown_tab && root.show_markdown_toolbar : Rectangle {
+                    height: 36px;
+                    background: #1d1e22;
 
-                if !root.markdown_preview_mode : Rectangle {
-                    width: 100%;
-                    height: 100%;
-
-                    TouchArea {
-                        width: 100%;
-                        height: 100%;
-
-                        scroll-event(event) => {
-                            if (event.delta-y > 0px) {
-                                root.editor_scroll_lines(-3);
-                            } else if (event.delta-y < 0px) {
-                                root.editor_scroll_lines(3);
-                            }
-                            return accept;
-                        }
-
-                        clicked => {
-                            editor_focus.focus();
-                            root.caret_blink_on = true;
-                            root.editor_click_at(
-                                max(0.0, (self.mouse-y - 8px) / root.line_height),
-                                max(0.0, ((self.mouse-x / 1px) - (root.show_line_numbers ? 66.0 : 18.0)) / root.avg_char_px)
-                            );
-                        }
-                    }
-
-                    // Virtualized visible line rows
-                    VerticalLayout {
-                        padding-top: 8px;
-                        padding-left: 0px;
+                    HorizontalLayout {
+                        padding-left: 12px;
                         padding-right: 12px;
-                        spacing: 0px;
-                        alignment: start;
+                        padding-top: 5px;
+                        padding-bottom: 5px;
+                        spacing: 6px;
 
-                        for row in root.visible_lines : Rectangle {
-                            height: root.line_height;
-                            background: row.is_current ? #202124 : transparent;
+                        DarkPillButton { compact: true; label: "B"; clicked => { root.format_markdown("bold"); editor_focus.focus(); } }
+                        DarkPillButton { compact: true; label: "I"; clicked => { root.format_markdown("italic"); editor_focus.focus(); } }
+                        DarkPillButton { compact: true; label: "H1"; clicked => { root.format_markdown("h1"); editor_focus.focus(); } }
+                        DarkPillButton { compact: true; label: "Code"; clicked => { root.format_markdown("code"); editor_focus.focus(); } }
+                        DarkPillButton { compact: true; label: "List"; clicked => { root.format_markdown("list"); editor_focus.focus(); } }
+                        DarkPillButton { compact: true; label: "Link"; clicked => { root.format_markdown("link"); editor_focus.focus(); } }
 
-                            // Hidden pixel-exact Slint width measurers for caret & selection on active rows
-                            caret_measure := Text {
-                                visible: false;
-                                text: row.cursor_prefix;
-                                font-family: root.editor_font_family;
-                                font-size: root.editor_font_size * 1px;
-                            }
-                            sel_start_measure := Text {
-                                visible: false;
-                                text: row.sel_start_prefix;
-                                font-family: root.editor_font_family;
-                                font-size: root.editor_font_size * 1px;
-                            }
-                            sel_end_measure := Text {
-                                visible: false;
-                                text: row.sel_end_prefix;
-                                font-family: root.editor_font_family;
-                                font-size: root.editor_font_size * 1px;
-                            }
+                        Rectangle { horizontal-stretch: 1; }
 
-                            property <length> text_origin_x: root.show_line_numbers ? 66px : 18px;
-
-                            // Optional line-number gutter
-                            if root.show_line_numbers : Text {
-                                x: 8px;
-                                width: 46px;
-                                height: parent.height;
-                                text: row.line_number;
-                                color: row.is_current ? #f0f0f2 : #636770;
-                                font-family: root.editor_font_family;
-                                font-size: (root.editor_font_size - 1) * 1px;
-                                horizontal-alignment: right;
-                                vertical-alignment: center;
-                            }
-
-                            // Selection highlight rectangle
-                            if row.has_selection : Rectangle {
-                                x: text_origin_x + sel_start_measure.preferred-width;
-                                y: 1px;
-                                width: max(6px, sel_end_measure.preferred-width - sel_start_measure.preferred-width);
-                                height: parent.height - 2px;
-                                border-radius: 2px;
-                                background: #d9775744;
-                            }
-
-                            // Syntax-highlighted spans (HorizontalLayout keeps zero spacing, single monospace font)
-                            HorizontalLayout {
-                                x: text_origin_x;
-                                y: 0px;
-                                height: parent.height;
-                                spacing: 0px;
-                                padding: 0px;
-
-                                for sp in row.spans : Text {
-                                    text: sp.text;
-                                    color: sp.fg;
-                                    font-family: root.editor_font_family;
-                                    font-size: root.editor_font_size * 1px;
-                                    vertical-alignment: center;
-                                }
-                            }
-
-                            // Crisp blinking cursor bar
-                            if row.has_cursor && root.caret_blink_on && editor_focus.has-focus : Rectangle {
-                                x: text_origin_x + caret_measure.preferred-width;
-                                y: 2px;
-                                width: 2px;
-                                height: parent.height - 4px;
-                                background: #d97757;
-                            }
-                        }
-                    }
-
-                    // Minimal vertical scroll indicator on far right
-                    if root.total_lines > 1 : Rectangle {
-                        x: parent.width - 8px;
-                        y: 4px;
-                        width: 4px;
-                        height: parent.height - 8px;
-                        border-radius: 2px;
-                        background: #23252a;
-
-                        Rectangle {
-                            width: 4px;
-                            border-radius: 2px;
-                            background: #4b4f58;
-                            height: max(24px, parent.height * min(1.0, 32.0 / max(1.0, root.total_lines * 1.0)));
-                            y: (parent.height - self.height) * min(1.0, (root.scroll_top_line * 1.0) / max(1.0, (root.total_lines - 1) * 1.0));
+                        DarkPillButton {
+                            compact: true;
+                            accent: root.markdown_preview_mode;
+                            label: root.markdown_preview_mode ? "Raw Source" : "Formatted View";
+                            clicked => { root.toggle_markdown_preview(); }
                         }
                     }
                 }
-            }
+                if root.is_markdown_tab && root.show_markdown_toolbar : Rectangle { height: 1px; background: #2b2d33; }
 
-            // ─── Safe Native Markdown Preview (pulldown-cmark blocks) ────────
-            if root.markdown_preview_mode : ScrollView {
-                width: 100%;
-                height: 100%;
-
-                VerticalLayout {
-                    padding: 28px;
-                    spacing: 12px;
-                    alignment: start;
-
-                    for blk in root.markdown_blocks : VerticalLayout {
-                        if blk.kind == "h1" : Text {
-                            text: blk.text;
-                            color: #f0f0f2;
-                            font-size: 26px;
-                            font-weight: 700;
-                            wrap: TextWrap.word-wrap;
-                        }
-                        if blk.kind == "h2" : Text {
-                            text: blk.text;
-                            color: #f0f0f2;
-                            font-size: 20px;
-                            font-weight: 700;
-                            wrap: TextWrap.word-wrap;
-                        }
-                        if blk.kind == "h3" : Text {
-                            text: blk.text;
-                            color: #d97757;
-                            font-size: 16px;
-                            font-weight: 600;
-                            wrap: TextWrap.word-wrap;
-                        }
-                        if blk.kind == "p" : Text {
-                            text: blk.text;
-                            color: #d8dae0;
-                            font-size: 14px;
-                            wrap: TextWrap.word-wrap;
-                        }
-                        if blk.kind == "li" : HorizontalLayout {
-                            spacing: 8px;
-                            Text { text: blk.meta; color: #d97757; font-size: 14px; font-weight: 600; }
-                            Text { text: blk.text; color: #d8dae0; font-size: 14px; wrap: TextWrap.word-wrap; horizontal-stretch: 1; }
-                        }
-                        if blk.kind == "quote" : Rectangle {
-                            background: #202124;
-                            border-radius: 6px;
-                            HorizontalLayout {
-                                padding: 10px;
-                                spacing: 10px;
-                                Rectangle { width: 3px; background: #d97757; border-radius: 2px; }
-                                Text { text: blk.text; color: #b5bac2; font-size: 14px; wrap: TextWrap.word-wrap; horizontal-stretch: 1; }
-                            }
-                        }
-                        if blk.kind == "code" : Rectangle {
-                            background: #141518;
-                            border-width: 1px;
-                            border-color: #2f3136;
-                            border-radius: 6px;
-                            VerticalLayout {
-                                padding: 12px;
-                                spacing: 4px;
-                                if blk.meta != "" : Text {
-                                    text: blk.meta;
-                                    color: #9aa0a6;
-                                    font-size: 11px;
-                                }
-                                Text {
-                                    text: blk.text;
-                                    color: #f0f0f2;
-                                    font-family: root.editor_font_family;
-                                    font-size: 13px;
-                                    wrap: TextWrap.word-wrap;
-                                }
-                            }
-                        }
-                        if blk.kind == "rule" : Rectangle {
-                            height: 1px;
-                            background: #2f3136;
-                        }
-                    }
-                }
-            }
-
-            // ─── Docked Top-Right Find & Replace Overlay ─────────────────────
-            if root.find_open : Rectangle {
-                x: parent.width - 420px;
-                y: 12px;
-                width: 404px;
-                background: #202124;
-                border-width: 1px;
-                border-color: #2f3136;
-                border-radius: 8px;
-
-                VerticalLayout {
-                    padding: 12px;
-                    spacing: 8px;
-
+                // Ambiguous Legacy Encoding Warning Banner
+                if root.ambiguous_encoding_banner : Rectangle {
+                    height: 34px;
+                    background: #2b221e;
                     HorizontalLayout {
-                        spacing: 6px;
-                        LineEdit {
-                            horizontal-stretch: 1;
-                            text: root.find_query;
-                            placeholder-text: "Find...";
-                            edited(val) => {
-                                root.find_query = val;
-                                root.find_query_changed(val);
-                            }
-                            accepted => { root.find_next(); }
-                        }
-                        Button { text: "Prev"; clicked => { root.find_prev(); } }
-                        Button { text: "Next"; clicked => { root.find_next(); } }
-                        Button { text: "×"; clicked => { root.close_find(); editor_focus.focus(); } }
-                    }
-
-                    if root.replace_open : HorizontalLayout {
-                        spacing: 6px;
-                        LineEdit {
-                            horizontal-stretch: 1;
-                            text: root.replace_query;
-                            placeholder-text: "Replace with...";
-                            edited(val) => { root.replace_query = val; }
-                        }
-                        Button { text: "Replace"; clicked => { root.replace_one(); } }
-                        Button { text: "All"; clicked => { root.replace_all(); } }
-                    }
-
-                    HorizontalLayout {
-                        spacing: 8px;
-                        CheckBox { text: "Aa"; checked: root.find_match_case; toggled => { root.toggle_find_case(); } }
-                        CheckBox { text: "Word"; checked: root.find_whole_word; toggled => { root.toggle_find_word(); } }
-                        CheckBox { text: "Regex"; checked: root.find_regex; toggled => { root.toggle_find_regex(); } }
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        spacing: 10px;
                         Text {
-                            text: root.find_status;
-                            color: #9aa0a6;
+                            text: "Legacy ANSI encoding guessed (ambiguous bytes). Verify characters or switch encoding before saving.";
+                            color: #f0c2a8;
                             font-size: 12px;
                             vertical-alignment: center;
                             horizontal-stretch: 1;
                         }
+                        DarkPillButton {
+                            compact: true;
+                            label: "Switch Encoding";
+                            clicked => { root.active_popover = "encoding"; }
+                        }
+                    }
+                }
+
+                // Editor Canvas OR Safe Native Markdown Preview
+                Rectangle {
+                    vertical-stretch: 1;
+                    background: #191a1e;
+                    clip: true;
+
+                    editor_focus := FocusScope {
+                        width: 100%;
+                        height: 100%;
+
+                        key-pressed(event) => {
+                            if (event.text == Key.Escape) {
+                                if (root.active_menu != "" || root.active_popover != "" || root.tab_menu_open) {
+                                    root.active_menu = "";
+                                    root.active_popover = "";
+                                    root.tab_menu_open = false;
+                                    return accept;
+                                }
+                                if (root.find_open) { root.close_find(); return accept; }
+                                if (root.goto_open) { root.close_goto(); return accept; }
+                                if (root.shortcuts_open) { root.shortcuts_open = false; return accept; }
+                                if (root.confirm_close_open) { root.confirm_cancel_close(); return accept; }
+                            }
+                            if (root.markdown_preview_mode || root.find_open || root.goto_open || root.settings_open || root.shortcuts_open || root.confirm_close_open) {
+                                return reject;
+                            }
+                            root.caret_blink_on = true;
+                            if (event.text == Key.Backspace) {
+                                return root.editor_key_pressed("backspace", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                            }
+                            if (event.text == Key.Delete) {
+                                return root.editor_key_pressed("delete", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                            }
+                            if (event.text == Key.Return) {
+                                return root.editor_key_pressed("return", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                            }
+                            if (event.text == Key.Tab) {
+                                return root.editor_key_pressed("tab", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                            }
+                            if (event.text == Key.LeftArrow) {
+                                return root.editor_key_pressed("left", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                            }
+                            if (event.text == Key.RightArrow) {
+                                return root.editor_key_pressed("right", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                            }
+                            if (event.text == Key.UpArrow) {
+                                return root.editor_key_pressed("up", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                            }
+                            if (event.text == Key.DownArrow) {
+                                return root.editor_key_pressed("down", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                            }
+                            if (event.text == Key.Home) {
+                                return root.editor_key_pressed("home", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                            }
+                            if (event.text == Key.End) {
+                                return root.editor_key_pressed("end", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                            }
+                            if (event.text == Key.PageUp) {
+                                return root.editor_key_pressed("pageup", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                            }
+                            if (event.text == Key.PageDown) {
+                                return root.editor_key_pressed("pagedown", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                            }
+                            return root.editor_key_pressed("char", event.text, event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
+                        }
+
+                        if !root.markdown_preview_mode : Rectangle {
+                            width: 100%;
+                            height: 100%;
+                            background: #191a1e;
+
+                            // Subtle Graphite gutter band when line numbers are enabled
+                            if root.show_line_numbers : Rectangle {
+                                x: 0px;
+                                y: 0px;
+                                width: 58px;
+                                height: parent.height;
+                                background: #16171a;
+                            }
+                            if root.show_line_numbers : Rectangle {
+                                x: 58px;
+                                y: 0px;
+                                width: 1px;
+                                height: parent.height;
+                                background: #26282e;
+                            }
+
+                            TouchArea {
+                                width: 100%;
+                                height: 100%;
+
+                                scroll-event(event) => {
+                                    if (event.delta-y > 0px) {
+                                        root.editor_scroll_lines(-3);
+                                    } else if (event.delta-y < 0px) {
+                                        root.editor_scroll_lines(3);
+                                    }
+                                    return accept;
+                                }
+
+                                clicked => {
+                                    root.active_menu = "";
+                                    root.active_popover = "";
+                                    root.tab_menu_open = false;
+                                    editor_focus.focus();
+                                    root.caret_blink_on = true;
+                                    root.editor_click_at(
+                                        max(0.0, (self.mouse-y - 10px) / root.line_height),
+                                        max(0.0, ((self.mouse-x / 1px) - (root.show_line_numbers ? 70.0 : 20.0)) / root.avg_char_px)
+                                    );
+                                }
+                            }
+
+                            // Virtualized visible line rows
+                            VerticalLayout {
+                                padding-top: 10px;
+                                padding-left: 0px;
+                                padding-right: 16px;
+                                spacing: 0px;
+                                alignment: start;
+
+                                for row in root.visible_lines : Rectangle {
+                                    height: root.line_height;
+                                    background: row.is_current ? #202124 : transparent;
+
+                                    caret_measure := Text {
+                                        visible: false;
+                                        text: row.cursor_prefix;
+                                        font-family: root.editor_font_family;
+                                        font-size: root.effective_font_px * 1px;
+                                    }
+                                    sel_start_measure := Text {
+                                        visible: false;
+                                        text: row.sel_start_prefix;
+                                        font-family: root.editor_font_family;
+                                        font-size: root.effective_font_px * 1px;
+                                    }
+                                    sel_end_measure := Text {
+                                        visible: false;
+                                        text: row.sel_end_prefix;
+                                        font-family: root.editor_font_family;
+                                        font-size: root.effective_font_px * 1px;
+                                    }
+
+                                    property <length> text_origin_x: root.show_line_numbers ? 70px : 20px;
+
+                                    if root.show_line_numbers : Text {
+                                        x: 4px;
+                                        width: 46px;
+                                        height: parent.height;
+                                        text: row.line_number;
+                                        color: row.is_current ? #c9cbd0 : #636770;
+                                        font-family: root.editor_font_family;
+                                        font-size: max(10, root.effective_font_px - 1) * 1px;
+                                        horizontal-alignment: right;
+                                        vertical-alignment: center;
+                                    }
+
+                                    if row.has_selection : Rectangle {
+                                        x: text_origin_x + sel_start_measure.preferred-width;
+                                        y: 1px;
+                                        width: max(6px, sel_end_measure.preferred-width - sel_start_measure.preferred-width);
+                                        height: parent.height - 2px;
+                                        border-radius: 2px;
+                                        background: #d9775744;
+                                    }
+
+                                    HorizontalLayout {
+                                        x: text_origin_x;
+                                        y: 0px;
+                                        height: parent.height;
+                                        spacing: 0px;
+                                        padding: 0px;
+
+                                        for sp in row.spans : Text {
+                                            text: sp.text;
+                                            color: sp.fg;
+                                            font-family: root.editor_font_family;
+                                            font-size: root.effective_font_px * 1px;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+
+                                    if row.has_cursor && root.caret_blink_on : Rectangle {
+                                        x: text_origin_x + caret_measure.preferred-width;
+                                        y: 3px;
+                                        width: 2px;
+                                        height: parent.height - 6px;
+                                        background: #d97757;
+                                    }
+                                }
+                            }
+
+                            // Minimal rounded vertical scrollbar thumb
+                            if root.total_lines > 1 : Rectangle {
+                                x: parent.width - 9px;
+                                y: 4px;
+                                width: 5px;
+                                height: parent.height - 8px;
+                                border-radius: 3px;
+                                background: #202124;
+
+                                Rectangle {
+                                    width: 5px;
+                                    border-radius: 3px;
+                                    background: #32343a;
+                                    height: max(26px, parent.height * min(1.0, 32.0 / max(1.0, root.total_lines * 1.0)));
+                                    y: (parent.height - self.height) * min(1.0, (root.scroll_top_line * 1.0) / max(1.0, (root.total_lines - 1) * 1.0));
+                                }
+                            }
+                        }
+                    }
+
+                    // Safe Native Markdown Preview
+                    if root.markdown_preview_mode : Rectangle {
+                        width: 100%;
+                        height: 100%;
+                        background: #191a1e;
+
+                        ScrollView {
+                            width: 100%;
+                            height: 100%;
+
+                            VerticalLayout {
+                                padding: 32px;
+                                spacing: 12px;
+                                alignment: start;
+
+                                for blk in root.markdown_blocks : VerticalLayout {
+                                    if blk.kind == "h1" : Text {
+                                        text: blk.text;
+                                        color: #f0f0f2;
+                                        font-size: 26px;
+                                        font-weight: 700;
+                                        wrap: TextWrap.word-wrap;
+                                    }
+                                    if blk.kind == "h2" : Text {
+                                        text: blk.text;
+                                        color: #f0f0f2;
+                                        font-size: 20px;
+                                        font-weight: 600;
+                                        wrap: TextWrap.word-wrap;
+                                    }
+                                    if blk.kind == "h3" : Text {
+                                        text: blk.text;
+                                        color: #e6e6e8;
+                                        font-size: 16px;
+                                        font-weight: 600;
+                                        wrap: TextWrap.word-wrap;
+                                    }
+                                    if blk.kind == "p" : Text {
+                                        text: blk.text;
+                                        color: #dcdde0;
+                                        font-size: 14px;
+                                        wrap: TextWrap.word-wrap;
+                                    }
+                                    if blk.kind == "li" : HorizontalLayout {
+                                        spacing: 8px;
+                                        Text { text: blk.meta; color: #d97757; font-size: 14px; font-weight: 600; }
+                                        Text { text: blk.text; color: #dcdde0; font-size: 14px; wrap: TextWrap.word-wrap; horizontal-stretch: 1; }
+                                    }
+                                    if blk.kind == "quote" : Rectangle {
+                                        background: #202124;
+                                        border-width: 1px;
+                                        border-color: #32343a;
+                                        border-radius: 6px;
+                                        HorizontalLayout {
+                                            padding: 12px;
+                                            spacing: 10px;
+                                            Rectangle { width: 3px; background: #d97757; border-radius: 2px; }
+                                            Text { text: blk.text; color: #b4b6bc; font-size: 14px; wrap: TextWrap.word-wrap; horizontal-stretch: 1; }
+                                        }
+                                    }
+                                    if blk.kind == "code" : Rectangle {
+                                        background: #141518;
+                                        border-width: 1px;
+                                        border-color: #32343a;
+                                        border-radius: 6px;
+                                        VerticalLayout {
+                                            padding: 12px;
+                                            spacing: 4px;
+                                            if blk.meta != "" : Text { text: blk.meta; color: #8e9198; font-size: 11px; }
+                                            Text {
+                                                text: blk.text;
+                                                color: #e0e2e6;
+                                                font-family: root.editor_font_family;
+                                                font-size: 13px;
+                                                wrap: TextWrap.word-wrap;
+                                            }
+                                        }
+                                    }
+                                    if blk.kind == "rule" : Rectangle { height: 1px; background: #32343a; }
+                                }
+                            }
+                        }
                     }
                 }
             }
 
-            // ─── Go To Line Overlay (Ctrl+G) ──────────────────────────────────
-            if root.goto_open : Rectangle {
-                x: (parent.width - self.width) / 2;
-                y: 24px;
-                width: 300px;
-                background: #202124;
-                border-width: 1px;
-                border-color: #2f3136;
-                border-radius: 8px;
-
-                HorizontalLayout {
-                    padding: 12px;
-                    spacing: 8px;
-                    LineEdit {
-                        horizontal-stretch: 1;
-                        text: root.goto_input;
-                        placeholder-text: "Go to line (1..N)";
-                        edited(v) => { root.goto_input = v; }
-                        accepted => { root.submit_goto(root.goto_input); editor_focus.focus(); }
-                    }
-                    Button { text: "Go"; clicked => { root.submit_goto(root.goto_input); editor_focus.focus(); } }
-                    Button { text: "×"; clicked => { root.close_goto(); editor_focus.focus(); } }
-                }
-            }
-
-            // ─── Non-Blocking Toast Feedback ─────────────────────────────────
-            if root.toast_text != "" : Rectangle {
-                x: (parent.width - min(520px, parent.width - 32px)) / 2;
-                y: parent.height - 52px;
-                width: min(520px, parent.width - 32px);
-                height: 36px;
-                border-radius: 6px;
-                background: root.toast_error ? #382022 : #222824;
-                border-width: 1px;
-                border-color: root.toast_error ? #964b4b : #3d5c46;
-
-                HorizontalLayout {
-                    padding-left: 12px;
-                    padding-right: 8px;
-                    spacing: 8px;
-                    Text {
-                        text: root.toast_text;
-                        color: #f0f0f2;
-                        font-size: 12px;
-                        vertical-alignment: center;
-                        horizontal-stretch: 1;
-                        overflow: TextOverflow.elide;
-                    }
-                    Button { text: "OK"; clicked => { root.dismiss_toast(); } }
-                }
-            }
-
-            // ─── Settings & Diagnostics Modal ────────────────────────────────
+            // ─── FULL-PAGE WINDOWS 11 SETTINGS VIEW (Exact Gen 1/2 Layout) ───
             if root.settings_open : Rectangle {
                 width: 100%;
                 height: 100%;
-                background: #00000088;
+                background: #191a1e;
 
-                TouchArea {
+                ScrollView {
                     width: 100%;
                     height: 100%;
-                    clicked => { root.close_settings(); editor_focus.focus(); }
-                }
 
-                Rectangle {
-                    x: (parent.width - self.width) / 2;
-                    y: (parent.height - self.height) / 2;
-                    width: min(540px, parent.width - 40px);
-                    height: min(460px, parent.height - 40px);
-                    background: #202124;
-                    border-width: 1px;
-                    border-color: #2f3136;
-                    border-radius: 8px;
+                    HorizontalLayout {
+                        alignment: center;
+                        padding-top: 24px;
+                        padding-bottom: 56px;
+                        padding-left: 24px;
+                        padding-right: 24px;
 
-                    TouchArea { width: 100%; height: 100%; }
+                        VerticalLayout {
+                            width: min(672px, root.width - 48px);
+                            spacing: 22px;
+                            alignment: start;
 
-                    VerticalLayout {
-                        padding: 20px;
-                        spacing: 14px;
+                            // Settings Header
+                            HorizontalLayout {
+                                spacing: 12px;
 
-                        HorizontalLayout {
-                            Text {
-                                text: "Rustpad Settings";
-                                color: #f0f0f2;
-                                font-size: 16px;
-                                font-weight: 700;
-                                horizontal-stretch: 1;
-                                vertical-alignment: center;
+                                Rectangle {
+                                    width: 34px;
+                                    height: 34px;
+                                    y: 4px;
+                                    border-radius: 5px;
+                                    background: back_ta.has-hover ? #27282c : transparent;
+                                    back_ta := TouchArea {
+                                        clicked => {
+                                            root.close_settings();
+                                            editor_focus.focus();
+                                        }
+                                    }
+                                    Text {
+                                        text: "←";
+                                        color: back_ta.has-hover ? #f0f0f2 : #c9cbd0;
+                                        font-size: 17px;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 2px;
+                                    Text {
+                                        text: "Settings";
+                                        color: #f0f0f2;
+                                        font-size: 20px;
+                                        font-weight: 600;
+                                    }
+                                    Text {
+                                        text: "Local-only preferences · Zero telemetry · Zero AI";
+                                        color: #8e9198;
+                                        font-size: 12px;
+                                    }
+                                }
+
+                                Text {
+                                    text: root.win_supported ? "Desktop (Windows 11)" : "Desktop Preview";
+                                    color: #8e9198;
+                                    font-size: 11px;
+                                    vertical-alignment: center;
+                                }
                             }
-                            Button { text: "Close"; clicked => { root.close_settings(); editor_focus.focus(); } }
-                        }
 
-                        Rectangle { height: 1px; background: #2f3136; }
+                            // Card 1: Appearance
+                            SettingsCard {
+                                title: "Appearance";
 
-                        CheckBox {
-                            text: "Show Line Numbers for Active Tab";
-                            checked: root.show_line_numbers;
-                            toggled => { root.toggle_line_numbers(); }
-                        }
-                        CheckBox {
-                            text: "Word Wrap Preference";
-                            checked: root.word_wrap;
-                            toggled => { root.toggle_word_wrap(); }
-                        }
+                                SettingsRow {
+                                    label: "Theme";
+                                    description: "Rustpad uses Graphite Mica Dark exclusively with muted rust accents. No light mode is included.";
+                                    Text {
+                                        text: "Graphite Mica Dark";
+                                        color: #c9cbd0;
+                                        font-size: 12px;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                                SettingsRow {
+                                    label: "Font family";
+                                    description: "Local installed monospace fonts (no runtime font downloads).";
+                                    ComboBox {
+                                        width: 170px;
+                                        model: ["Cascadia Mono", "Cascadia Code", "Consolas", "JetBrains Mono", "IBM Plex Mono"];
+                                        current-value: root.editor_font_family;
+                                        selected(val) => { root.set_font_family(val); }
+                                    }
+                                }
+                                SettingsRow {
+                                    label: "Font size";
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        DarkPillButton { compact: true; label: "-"; clicked => { root.set_font_size(root.editor_font_size - 1); } }
+                                        Text {
+                                            width: 48px;
+                                            text: root.editor_font_size + " px";
+                                            color: #e6e6e8;
+                                            font-size: 12px;
+                                            horizontal-alignment: center;
+                                            vertical-alignment: center;
+                                        }
+                                        DarkPillButton { compact: true; label: "+"; clicked => { root.set_font_size(root.editor_font_size + 1); } }
+                                    }
+                                }
+                                SettingsRow {
+                                    label: "Line height";
+                                    divider: false;
+                                    ComboBox {
+                                        width: 110px;
+                                        model: ["1.35", "1.45", "1.58", "1.70", "1.85"];
+                                        current-value: root.line_height_pct == 135 ? "1.35"
+                                            : root.line_height_pct == 145 ? "1.45"
+                                            : root.line_height_pct == 170 ? "1.70"
+                                            : root.line_height_pct == 185 ? "1.85" : "1.58";
+                                        selected(val) => {
+                                            if (val == "1.35") { root.set_line_height_pct(135); }
+                                            else if (val == "1.45") { root.set_line_height_pct(145); }
+                                            else if (val == "1.70") { root.set_line_height_pct(170); }
+                                            else if (val == "1.85") { root.set_line_height_pct(185); }
+                                            else { root.set_line_height_pct(158); }
+                                        }
+                                    }
+                                }
+                            }
 
-                        HorizontalLayout {
-                            spacing: 10px;
-                            Text { text: "Editor Font Size: " + root.editor_font_size + " px"; color: #f0f0f2; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1; }
-                            Button { text: "A-"; clicked => { root.change_font_size(-1); } }
-                            Button { text: "A+"; clicked => { root.change_font_size(1); } }
-                        }
+                            // Card 2: Editor
+                            SettingsCard {
+                                title: "Editor";
 
-                        Rectangle { height: 1px; background: #2f3136; }
+                                SettingsRow {
+                                    label: "Word wrap";
+                                    description: "Wrap long lines to fit the editor viewport.";
+                                    RustToggle {
+                                        checked: root.word_wrap;
+                                        toggled(v) => { root.set_word_wrap(v); }
+                                    }
+                                }
+                                SettingsRow {
+                                    label: "Line numbers";
+                                    description: "Auto shows gutter line numbers for code, markup, and config files only.";
+                                    ComboBox {
+                                        width: 160px;
+                                        model: ["Auto (code only)", "Always on", "Always off"];
+                                        current-value: root.line_numbers_policy == "on" ? "Always on"
+                                            : root.line_numbers_policy == "off" ? "Always off"
+                                            : "Auto (code only)";
+                                        selected(val) => {
+                                            if (val == "Always on") { root.set_line_numbers_policy("on"); }
+                                            else if (val == "Always off") { root.set_line_numbers_policy("off"); }
+                                            else { root.set_line_numbers_policy("auto"); }
+                                        }
+                                    }
+                                }
+                                SettingsRow {
+                                    label: "Tab width";
+                                    ComboBox {
+                                        width: 120px;
+                                        model: ["2 spaces", "4 spaces", "8 spaces"];
+                                        current-value: root.tab_size == 2 ? "2 spaces" : (root.tab_size == 8 ? "8 spaces" : "4 spaces");
+                                        selected(val) => {
+                                            if (val == "2 spaces") { root.set_tab_size(2); }
+                                            else if (val == "8 spaces") { root.set_tab_size(8); }
+                                            else { root.set_tab_size(4); }
+                                        }
+                                    }
+                                }
+                                SettingsRow {
+                                    label: "Indent with spaces";
+                                    description: "Disable to insert literal tab characters.";
+                                    RustToggle {
+                                        checked: root.indent_with_spaces;
+                                        toggled(v) => { root.set_indent_with_spaces(v); }
+                                    }
+                                }
+                                SettingsRow {
+                                    label: "Status bar";
+                                    RustToggle {
+                                        checked: root.show_status_bar;
+                                        toggled(v) => { root.set_show_status_bar(v); }
+                                    }
+                                }
+                                SettingsRow {
+                                    label: "Markdown formatting toolbar";
+                                    description: "Appears automatically only when editing Markdown files.";
+                                    divider: false;
+                                    RustToggle {
+                                        checked: root.show_markdown_toolbar;
+                                        toggled(v) => { root.set_show_markdown_toolbar(v); }
+                                    }
+                                }
+                            }
 
-                        Text {
-                            text: "Windows 11 Integration & Architecture";
-                            color: #d97757;
-                            font-size: 13px;
-                            font-weight: 600;
-                        }
-                        Text {
-                            text: root.win_status_summary;
-                            color: #9aa0a6;
-                            font-size: 12px;
-                            wrap: TextWrap.word-wrap;
-                        }
-                        HorizontalLayout {
-                            spacing: 8px;
-                            Button { text: "Repair / Register"; clicked => { root.repair_windows_integration(); } }
-                            Button { text: "Remove"; clicked => { root.remove_windows_integration(); } }
-                            Button { text: "Windows Default Apps"; clicked => { root.open_windows_default_apps(); } }
-                        }
+                            // Card 3: Files & Startup
+                            SettingsCard {
+                                title: "Files & Startup";
 
-                        Rectangle { vertical-stretch: 1; }
+                                SettingsRow {
+                                    label: "When Rustpad starts";
+                                    ComboBox {
+                                        width: 240px;
+                                        model: ["Open content from previous session", "Start a new session"];
+                                        current-value: root.startup_behavior == "new"
+                                            ? "Start a new session"
+                                            : "Open content from previous session";
+                                        selected(val) => {
+                                            root.set_startup_behavior(val == "Start a new session" ? "new" : "restore");
+                                        }
+                                    }
+                                }
+                                SettingsRow {
+                                    label: "Default encoding";
+                                    ComboBox {
+                                        width: 185px;
+                                        model: ["UTF-8", "UTF-8 BOM", "UTF-16 LE", "ANSI (Windows-1252)"];
+                                        current-value: root.default_encoding_label;
+                                        selected(val) => { root.set_default_encoding(val); }
+                                    }
+                                }
+                                SettingsRow {
+                                    label: "Default line ending";
+                                    divider: false;
+                                    ComboBox {
+                                        width: 185px;
+                                        model: ["CRLF (Windows)", "LF (Unix)", "CR (Classic)"];
+                                        current-value: root.default_line_ending_label;
+                                        selected(val) => { root.set_default_line_ending(val); }
+                                    }
+                                }
+                            }
 
-                        Text {
-                            text: "Rustpad v0.2.1 · 100% offline, zero AI, zero telemetry, Auto-updater: Off.";
-                            color: #7c828d;
-                            font-size: 11px;
-                            wrap: TextWrap.word-wrap;
+                            // Card 4: Windows Integration (structured live rows matching gen 1/2)
+                            VerticalLayout {
+                                spacing: 8px;
+
+                                HorizontalLayout {
+                                    Text {
+                                        text: "Windows Integration";
+                                        color: #c9cbd0;
+                                        font-size: 12px;
+                                        font-weight: 600;
+                                        horizontal-stretch: 1;
+                                    }
+                                    if root.win_supported : TouchArea {
+                                        width: 64px;
+                                        height: 20px;
+                                        clicked => { root.refresh_windows_integration(); }
+                                        Text {
+                                            text: "Refresh";
+                                            color: #9b9da3;
+                                            font-size: 11px;
+                                            horizontal-alignment: right;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    background: #202124;
+                                    border-width: 1px;
+                                    border-color: #32343a;
+                                    border-radius: 6px;
+                                    clip: true;
+
+                                    VerticalLayout {
+                                        spacing: 0px;
+
+                                        if !root.win_supported : SettingsRow {
+                                            label: "Desktop-only diagnostics";
+                                            description: "Open With registration, Explorer context menu, New -> Text Document, and Windows Default Apps checks run on Windows 11.";
+                                            divider: false;
+                                            Text { text: "Windows 11 only"; color: #8e9198; font-size: 12px; vertical-alignment: center; }
+                                        }
+
+                                        if root.win_supported : SettingsRow {
+                                            label: "Edition & ownership";
+                                            description: root.win_edition == "portable"
+                                                ? "Portable mode never modifies the Windows registry automatically. Active owner: " + root.win_owner
+                                                : "Installer edition manages per-user (HKCU) entries with an ownership ledger. Active owner: " + root.win_owner;
+                                            Text {
+                                                text: root.win_edition == "installer" ? "Installed" : "Portable";
+                                                color: #c9cbd0;
+                                                font-size: 12px;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+                                        if root.win_supported : SettingsRow {
+                                            label: "App Capabilities & Default Apps";
+                                            Text {
+                                                text: root.win_app_registered ? "Registered" : "Not registered";
+                                                color: root.win_app_registered ? #7eb282 : #9b9da3;
+                                                font-size: 12px;
+                                                font-weight: 500;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+                                        if root.win_supported : SettingsRow {
+                                            label: "Open With supported extensions";
+                                            description: "Rustpad never hijacks existing defaults; pick it in Windows Default Apps anytime.";
+                                            HorizontalLayout {
+                                                spacing: 10px;
+                                                Text {
+                                                    text: root.win_ext_count + " / " + root.win_ext_total;
+                                                    color: #c9cbd0;
+                                                    font-size: 12px;
+                                                    vertical-alignment: center;
+                                                }
+                                                TouchArea {
+                                                    width: 56px;
+                                                    height: 24px;
+                                                    clicked => { root.win_show_extensions = !root.win_show_extensions; }
+                                                    Text {
+                                                        text: root.win_show_extensions ? "Hide" : "View list";
+                                                        color: #d97757;
+                                                        font-size: 11px;
+                                                        horizontal-alignment: right;
+                                                        vertical-alignment: center;
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        if root.win_supported && root.win_show_extensions : Rectangle {
+                                            background: #191a1e;
+                                            VerticalLayout {
+                                                padding: 12px;
+                                                Text {
+                                                    text: root.win_ext_list;
+                                                    color: #a7a9b0;
+                                                    font-family: root.editor_font_family;
+                                                    font-size: 11px;
+                                                    wrap: TextWrap.word-wrap;
+                                                }
+                                            }
+                                        }
+                                        if root.win_supported && root.win_show_extensions : Rectangle { height: 1px; background: #2c2e34; }
+
+                                        if root.win_supported : SettingsRow {
+                                            label: "Right-click \"Open with Rustpad\"";
+                                            Text {
+                                                text: root.win_context_menu ? "Registered" : "Not registered";
+                                                color: root.win_context_menu ? #7eb282 : #9b9da3;
+                                                font-size: 12px;
+                                                font-weight: 500;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+                                        if root.win_supported : SettingsRow {
+                                            label: "Explorer \"New -> Text Document\"";
+                                            Text {
+                                                text: root.win_new_txt ? "Registered" : "Missing";
+                                                color: root.win_new_txt ? #7eb282 : #9b9da3;
+                                                font-size: 12px;
+                                                font-weight: 500;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+                                        if root.win_supported : SettingsRow {
+                                            label: "Explorer launch & single-instance tabs";
+                                            description: "Max file size on disk: 50 MB (consistent across all open methods).";
+                                            Text {
+                                                text: "Ready";
+                                                color: #7eb282;
+                                                font-size: 12px;
+                                                font-weight: 500;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+                                        if root.win_supported && root.win_confirm_portable : Rectangle {
+                                            background: #1d1e22;
+                                            VerticalLayout {
+                                                padding: 14px;
+                                                spacing: 10px;
+                                                Text {
+                                                    text: "Register this portable copy of Rustpad in your current-user Windows registry (HKCU)? This adds Open With entries, right-click Open with Rustpad, and New -> Text Document. You can remove them anytime here.";
+                                                    color: #e6e6e8;
+                                                    font-size: 12px;
+                                                    wrap: TextWrap.word-wrap;
+                                                }
+                                                HorizontalLayout {
+                                                    spacing: 8px;
+                                                    alignment: start;
+                                                    DarkPillButton {
+                                                        accent: true;
+                                                        label: "Confirm & Register";
+                                                        clicked => {
+                                                            root.win_confirm_portable = false;
+                                                            root.repair_windows_integration(true);
+                                                        }
+                                                    }
+                                                    DarkPillButton {
+                                                        label: "Cancel";
+                                                        clicked => { root.win_confirm_portable = false; }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        if root.win_supported : Rectangle {
+                                            background: transparent;
+                                            HorizontalLayout {
+                                                padding: 14px;
+                                                spacing: 8px;
+
+                                                DarkPillButton {
+                                                    accent: true;
+                                                    label: "Open Windows Default Apps";
+                                                    clicked => { root.open_windows_default_apps(); }
+                                                }
+                                                DarkPillButton {
+                                                    label: root.win_edition == "portable" ? "Register Integration..." : "Repair Integration";
+                                                    clicked => {
+                                                        if (root.win_edition == "portable") {
+                                                            root.win_confirm_portable = true;
+                                                        } else {
+                                                            root.repair_windows_integration(false);
+                                                        }
+                                                    }
+                                                }
+                                                Rectangle { horizontal-stretch: 1; }
+                                                DarkPillButton {
+                                                    danger: true;
+                                                    label: "Remove";
+                                                    clicked => { root.remove_windows_integration(); }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Card 5: Recovery & Data
+                            SettingsCard {
+                                title: "Recovery & Data";
+
+                                SettingsRow {
+                                    label: "Session & recovery snapshots";
+                                    description: "Preserves open tabs, unsaved drafts, and preferences locally on exit.";
+                                    RustToggle {
+                                        checked: root.recovery_enabled;
+                                        toggled(v) => { root.set_recovery_enabled(v); }
+                                    }
+                                }
+                                SettingsRow {
+                                    label: "Reset preferences";
+                                    description: "Restore all editor preferences to factory defaults.";
+                                    DarkPillButton {
+                                        label: "Reset defaults";
+                                        clicked => { root.reset_preferences(); }
+                                    }
+                                }
+                                SettingsRow {
+                                    label: "Clear session & recent files";
+                                    description: "Removes saved tabs, drafts, and recent file history from local storage.";
+                                    divider: false;
+                                    DarkPillButton {
+                                        danger: true;
+                                        label: "Clear local data";
+                                        clicked => { root.clear_session_data(); }
+                                    }
+                                }
+                            }
+
+                            // Card 6: About
+                            SettingsCard {
+                                title: "About";
+
+                                SettingsRow {
+                                    label: "Rustpad";
+                                    description: "Fast, bloat-free, 100% AI-free dark-mode Windows 11 Notepad alternative.";
+                                    Text { text: "Version 0.2.2"; color: #9b9da3; font-size: 12px; vertical-alignment: center; }
+                                }
+                                SettingsRow {
+                                    label: "Auto-updater";
+                                    description: "Updates are never fetched in the background. Download new releases manually from GitHub.";
+                                    Text { text: "Off (offline only)"; color: #9b9da3; font-size: 12px; vertical-alignment: center; }
+                                }
+                                SettingsRow {
+                                    label: "Created by";
+                                    description: "Built with Rust, Slint, ropey, syntect, and pulldown-cmark.";
+                                    Text { text: "Naibur Shakib"; color: #f0f0f2; font-size: 12px; font-weight: 600; vertical-alignment: center; }
+                                }
+                                SettingsRow {
+                                    label: "Privacy commitment";
+                                    description: "100% offline. No AI, no accounts, no analytics, no telemetry, and no outbound tracking.";
+                                    divider: false;
+                                    Text { text: "Local only"; color: #7eb282; font-size: 12px; font-weight: 500; vertical-alignment: center; }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
 
-        // ─── Bottom Status Bar (Windows 11 Notepad Parity) ───────────────────
-        Rectangle { height: 1px; background: #2f3136; }
-        Rectangle {
+        // 4. Interactive Status Bar (28px · #202124 · toggleable)
+        if !root.settings_open && root.show_status_bar : Rectangle { height: 1px; background: #2b2d33; }
+        if !root.settings_open && root.show_status_bar : Rectangle {
             height: 28px;
             background: #202124;
 
             HorizontalLayout {
-                padding-left: 12px;
-                padding-right: 12px;
-                spacing: 14px;
+                padding-left: 4px;
+                padding-right: 4px;
+                spacing: 0px;
 
-                Text {
-                    text: "Ln " + root.cursor_line + ", Col " + root.cursor_col + " · " + root.char_count + " chars";
-                    color: #9aa0a6;
-                    font-size: 11px;
-                    vertical-alignment: center;
+                // Left coordinates & counts
+                Rectangle {
+                    width: 112px;
+                    height: 100%;
+                    background: ln_ta.has-hover ? #2a2c32 : transparent;
+                    ln_ta := TouchArea {
+                        clicked => {
+                            root.active_menu = "";
+                            root.active_popover = "";
+                            root.open_goto();
+                        }
+                    }
+                    Text {
+                        text: "Ln " + root.cursor_line + ", Col " + root.cursor_col;
+                        color: ln_ta.has-hover ? #f0f0f2 : #a7a9b0;
+                        font-size: 11px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+                Rectangle { width: 1px; height: 14px; y: 7px; background: #32343a; }
+
+                Rectangle {
+                    min-width: 124px;
+                    height: 100%;
+                    background: transparent;
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        Text {
+                            text: root.selected_chars > 0
+                                ? (root.selected_chars + " selected")
+                                : (root.word_count > 0
+                                    ? (root.char_count + " chars · " + root.word_count + " words")
+                                    : (root.char_count + " chars"));
+                            color: root.selected_chars > 0 ? #c9cbd0 : #a7a9b0;
+                            font-size: 11px;
+                            vertical-alignment: center;
+                        }
+                    }
                 }
 
-                if root.read_only : Text {
-                    text: "READ-ONLY";
-                    color: #d97757;
-                    font-size: 11px;
-                    font-weight: 700;
-                    vertical-alignment: center;
+                if root.read_only : Rectangle { width: 1px; height: 14px; y: 7px; background: #32343a; }
+                if root.read_only : Rectangle {
+                    width: 72px;
+                    height: 100%;
+                    Text {
+                        text: "Read-only";
+                        color: #d9a05b;
+                        font-size: 11px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+
+                if root.mixed_line_endings : Rectangle { width: 1px; height: 14px; y: 7px; background: #32343a; }
+                if root.mixed_line_endings : Rectangle {
+                    width: 74px;
+                    height: 100%;
+                    background: mix_ta.has-hover ? #2a2c32 : transparent;
+                    mix_ta := TouchArea {
+                        clicked => { root.active_popover = root.active_popover == "eol" ? "" : "eol"; }
+                    }
+                    Text {
+                        text: "Mixed EOL";
+                        color: #d9a05b;
+                        font-size: 11px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
                 }
 
                 Rectangle { horizontal-stretch: 1; }
 
-                TouchArea {
-                    width: 110px;
-                    clicked => { root.cycle_language(); editor_focus.focus(); }
+                // Right interactive popovers
+                if root.is_markdown_tab : Rectangle {
+                    width: 76px;
+                    height: 100%;
+                    background: md_ta.has-hover ? #2a2c32 : transparent;
+                    md_ta := TouchArea {
+                        clicked => { root.toggle_markdown_preview(); }
+                    }
                     Text {
-                        text: root.language_label;
-                        color: #f0f0f2;
+                        text: root.markdown_preview_mode ? "Formatted" : "Raw MD";
+                        color: root.markdown_preview_mode ? #e48a6c : #a7a9b0;
                         font-size: 11px;
                         horizontal-alignment: center;
                         vertical-alignment: center;
                     }
                 }
-                TouchArea {
-                    width: 60px;
-                    clicked => { root.cycle_line_ending(); editor_focus.focus(); }
+                if root.is_markdown_tab : Rectangle { width: 1px; height: 14px; y: 7px; background: #32343a; }
+
+                // Zoom popover trigger
+                Rectangle {
+                    width: 54px;
+                    height: 100%;
+                    background: root.active_popover == "zoom" ? #2f3137 : (zm_ta.has-hover ? #2a2c32 : transparent);
+                    zm_ta := TouchArea {
+                        clicked => {
+                            root.active_menu = "";
+                            root.tab_menu_open = false;
+                            root.active_popover = root.active_popover == "zoom" ? "" : "zoom";
+                        }
+                    }
+                    Text {
+                        text: root.zoom_percent + "%";
+                        color: zm_ta.has-hover ? #f0f0f2 : #a7a9b0;
+                        font-size: 11px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+                Rectangle { width: 1px; height: 14px; y: 7px; background: #32343a; }
+
+                // Line Ending popover trigger
+                Rectangle {
+                    width: 56px;
+                    height: 100%;
+                    background: root.active_popover == "eol" ? #2f3137 : (eol_ta.has-hover ? #2a2c32 : transparent);
+                    eol_ta := TouchArea {
+                        clicked => {
+                            root.active_menu = "";
+                            root.tab_menu_open = false;
+                            root.active_popover = root.active_popover == "eol" ? "" : "eol";
+                        }
+                    }
                     Text {
                         text: root.line_ending_label;
-                        color: #9aa0a6;
+                        color: eol_ta.has-hover ? #f0f0f2 : #a7a9b0;
                         font-size: 11px;
                         horizontal-alignment: center;
                         vertical-alignment: center;
                     }
                 }
-                TouchArea {
-                    width: 130px;
-                    clicked => { root.cycle_encoding(); editor_focus.focus(); }
-                    Text {
-                        text: root.encoding_label;
-                        color: #9aa0a6;
-                        font-size: 11px;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
+                Rectangle { width: 1px; height: 14px; y: 7px; background: #32343a; }
+
+                // Encoding popover trigger
+                Rectangle {
+                    min-width: 82px;
+                    height: 100%;
+                    background: root.active_popover == "encoding" ? #2f3137 : (enc_ta.has-hover ? #2a2c32 : transparent);
+                    enc_ta := TouchArea {
+                        clicked => {
+                            root.active_menu = "";
+                            root.tab_menu_open = false;
+                            root.active_popover = root.active_popover == "encoding" ? "" : "encoding";
+                        }
+                    }
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        Text {
+                            text: root.encoding_label;
+                            color: root.ambiguous_encoding_banner ? #d9a05b : (enc_ta.has-hover ? #f0f0f2 : #a7a9b0);
+                            font-size: 11px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+                Rectangle { width: 1px; height: 14px; y: 7px; background: #32343a; }
+
+                // Language picker popover trigger
+                Rectangle {
+                    min-width: 96px;
+                    height: 100%;
+                    background: root.active_popover == "lang" ? #2f3137 : (lang_ta.has-hover ? #2a2c32 : transparent);
+                    lang_ta := TouchArea {
+                        clicked => {
+                            root.active_menu = "";
+                            root.tab_menu_open = false;
+                            root.lang_filter = "";
+                            root.filter_languages("");
+                            root.active_popover = root.active_popover == "lang" ? "" : "lang";
+                        }
+                    }
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        Text {
+                            text: root.language_label;
+                            color: lang_ta.has-hover ? #f0f0f2 : #c9cbd0;
+                            font-size: 11px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
                     }
                 }
             }
+        }
+    }
+
+    // ─── Click-Away Backdrop for Menus, Popovers, and Context Menu ───────────
+    if root.active_menu != "" || root.active_popover != "" || root.tab_menu_open : TouchArea {
+        width: 100%;
+        height: 100%;
+        clicked => {
+            root.active_menu = "";
+            root.recent_submenu_open = false;
+            root.active_popover = "";
+            root.tab_menu_open = false;
+            editor_focus.focus();
+        }
+    }
+
+    // ─── File Dropdown Menu ──────────────────────────────────────────────────
+    if root.active_menu == "file" : Rectangle {
+        x: 8px;
+        y: 72px;
+        width: 230px;
+        background: #27282c;
+        border-width: 1px;
+        border-color: #32343a;
+        border-radius: 6px;
+
+        VerticalLayout {
+            padding: 4px;
+            spacing: 1px;
+            MenuRow { label: "New Tab"; shortcut: "Ctrl+N"; clicked => { root.active_menu = ""; root.new_tab(); editor_focus.focus(); } }
+            MenuRow { label: "Open..."; shortcut: "Ctrl+O"; clicked => { root.active_menu = ""; root.open_file(); editor_focus.focus(); } }
+            MenuRow { label: "Recent Files"; has_submenu: true; clicked => { root.recent_submenu_open = !root.recent_submenu_open; } }
+            MenuDivider {}
+            MenuRow { label: "Save"; shortcut: "Ctrl+S"; clicked => { root.active_menu = ""; root.save_file(); editor_focus.focus(); } }
+            MenuRow { label: "Save As..."; shortcut: "Ctrl+Shift+S"; clicked => { root.active_menu = ""; root.save_file_as(); editor_focus.focus(); } }
+            MenuRow { label: "Save All"; shortcut: "Ctrl+Alt+S"; clicked => { root.active_menu = ""; root.save_all_files(); editor_focus.focus(); } }
+            MenuRow { label: "Revert to Saved"; enabled: root.has_file_path; clicked => { root.active_menu = ""; root.revert_file(); editor_focus.focus(); } }
+            MenuDivider {}
+            MenuRow { label: "Close Tab"; shortcut: "Ctrl+W"; clicked => { root.active_menu = ""; root.close_tab(-1); editor_focus.focus(); } }
+            MenuRow { label: "Close All Tabs"; clicked => { root.active_menu = ""; root.close_all_tabs(); editor_focus.focus(); } }
+        }
+    }
+
+    // Recent Files Submenu
+    if root.active_menu == "file" && root.recent_submenu_open : Rectangle {
+        x: 240px;
+        y: 128px;
+        width: 260px;
+        background: #27282c;
+        border-width: 1px;
+        border-color: #32343a;
+        border-radius: 6px;
+
+        VerticalLayout {
+            padding: 4px;
+            spacing: 1px;
+            if root.recent_files.length == 0 : Rectangle {
+                height: 30px;
+                Text {
+                    text: "No recent files";
+                    color: #7d8088;
+                    font-size: 12px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+            for item in root.recent_files : MenuRow {
+                label: item.title;
+                clicked => {
+                    root.active_menu = "";
+                    root.recent_submenu_open = false;
+                    root.open_recent(item.path);
+                    editor_focus.focus();
+                }
+            }
+            if root.recent_files.length > 0 : MenuDivider {}
+            if root.recent_files.length > 0 : MenuRow {
+                label: "Clear Recent List";
+                clicked => {
+                    root.active_menu = "";
+                    root.recent_submenu_open = false;
+                    root.clear_recent();
+                }
+            }
+        }
+    }
+
+    // ─── Edit Dropdown Menu ──────────────────────────────────────────────────
+    if root.active_menu == "edit" : Rectangle {
+        x: 50px;
+        y: 72px;
+        width: 236px;
+        background: #27282c;
+        border-width: 1px;
+        border-color: #32343a;
+        border-radius: 6px;
+
+        VerticalLayout {
+            padding: 4px;
+            spacing: 1px;
+            MenuRow { label: "Undo"; shortcut: "Ctrl+Z"; clicked => { root.active_menu = ""; root.undo_edit(); editor_focus.focus(); } }
+            MenuRow { label: "Redo"; shortcut: "Ctrl+Y"; clicked => { root.active_menu = ""; root.redo_edit(); editor_focus.focus(); } }
+            MenuDivider {}
+            MenuRow { label: "Cut"; shortcut: "Ctrl+X"; clicked => { root.active_menu = ""; root.cut_edit(); editor_focus.focus(); } }
+            MenuRow { label: "Copy"; shortcut: "Ctrl+C"; clicked => { root.active_menu = ""; root.copy_edit(); editor_focus.focus(); } }
+            MenuRow { label: "Paste"; shortcut: "Ctrl+V"; clicked => { root.active_menu = ""; root.paste_edit(); editor_focus.focus(); } }
+            MenuRow { label: "Delete"; shortcut: "Del"; clicked => { root.active_menu = ""; root.delete_edit(); editor_focus.focus(); } }
+            MenuDivider {}
+            MenuRow { label: "Find..."; shortcut: "Ctrl+F"; clicked => { root.active_menu = ""; root.open_find(false); } }
+            MenuRow { label: "Find Next"; shortcut: "F3"; clicked => { root.active_menu = ""; root.find_next(); editor_focus.focus(); } }
+            MenuRow { label: "Find Previous"; shortcut: "Shift+F3"; clicked => { root.active_menu = ""; root.find_prev(); editor_focus.focus(); } }
+            MenuRow { label: "Replace..."; shortcut: "Ctrl+H"; clicked => { root.active_menu = ""; root.open_find(true); } }
+            MenuRow { label: "Go To Line..."; shortcut: "Ctrl+G"; clicked => { root.active_menu = ""; root.open_goto(); } }
+            MenuDivider {}
+            MenuRow { label: "Select All"; shortcut: "Ctrl+A"; clicked => { root.active_menu = ""; root.select_all_edit(); editor_focus.focus(); } }
+            MenuRow { label: "Time / Date"; shortcut: "F5"; clicked => { root.active_menu = ""; root.insert_timestamp(); editor_focus.focus(); } }
+            MenuRow { label: "Match Bracket"; shortcut: "Ctrl+}"; clicked => { root.active_menu = ""; root.match_bracket(); editor_focus.focus(); } }
+            MenuRow { label: "Unicode Hex Toggle"; shortcut: "Alt+X"; clicked => { root.active_menu = ""; root.unicode_hex_toggle(); editor_focus.focus(); } }
+        }
+    }
+
+    // ─── View Dropdown Menu ──────────────────────────────────────────────────
+    if root.active_menu == "view" : Rectangle {
+        x: 92px;
+        y: 72px;
+        width: 248px;
+        background: #27282c;
+        border-width: 1px;
+        border-color: #32343a;
+        border-radius: 6px;
+
+        VerticalLayout {
+            padding: 4px;
+            spacing: 1px;
+            MenuRow { label: "Zoom In"; shortcut: "Ctrl++"; clicked => { root.active_menu = ""; root.change_zoom(10); editor_focus.focus(); } }
+            MenuRow { label: "Zoom Out"; shortcut: "Ctrl+-"; clicked => { root.active_menu = ""; root.change_zoom(-10); editor_focus.focus(); } }
+            MenuRow { label: "Restore Default Zoom"; shortcut: "Ctrl+0"; clicked => { root.active_menu = ""; root.set_zoom(100); editor_focus.focus(); } }
+            MenuDivider {}
+            MenuRow { label: "Word Wrap"; shortcut: "Alt+Z"; checked: root.word_wrap; clicked => { root.active_menu = ""; root.toggle_word_wrap(); editor_focus.focus(); } }
+            MenuRow {
+                label: root.line_numbers_policy == "on" ? "Line Numbers (On)" : (root.line_numbers_policy == "off" ? "Line Numbers (Off)" : "Line Numbers (Auto)");
+                clicked => { root.active_menu = ""; root.toggle_line_numbers(); editor_focus.focus(); }
+            }
+            MenuRow { label: "Status Bar"; checked: root.show_status_bar; clicked => { root.active_menu = ""; root.set_show_status_bar(!root.show_status_bar); editor_focus.focus(); } }
+            if root.is_markdown_tab : MenuDivider {}
+            if root.is_markdown_tab : MenuRow { label: "Formatted Markdown View"; checked: root.markdown_preview_mode; clicked => { root.active_menu = ""; root.toggle_markdown_preview(); } }
+            MenuDivider {}
+            MenuRow { label: "Keyboard Shortcuts..."; clicked => { root.active_menu = ""; root.shortcuts_open = true; } }
+        }
+    }
+
+    // ─── Tab Right-Click Context Menu ────────────────────────────────────────
+    if root.tab_menu_open : Rectangle {
+        x: root.tab_menu_x;
+        y: root.tab_menu_y;
+        width: 184px;
+        background: #27282c;
+        border-width: 1px;
+        border-color: #32343a;
+        border-radius: 6px;
+
+        VerticalLayout {
+            padding: 4px;
+            spacing: 1px;
+            MenuRow { label: "Close"; shortcut: "Ctrl+W"; clicked => { root.tab_menu_open = false; root.close_tab(root.tab_menu_index); } }
+            MenuRow { label: "Close Others"; enabled: root.tabs.length > 1; clicked => { root.tab_menu_open = false; root.close_other_tabs(root.tab_menu_index); } }
+            MenuRow { label: "Close to Right"; enabled: root.tab_menu_index < root.tabs.length - 1; clicked => { root.tab_menu_open = false; root.close_tabs_right(root.tab_menu_index); } }
+            MenuDivider {}
+            MenuRow { label: "Duplicate Tab"; clicked => { root.tab_menu_open = false; root.duplicate_tab(root.tab_menu_index); } }
+            MenuRow { label: "Copy File Name"; clicked => { root.tab_menu_open = false; root.copy_tab_name(root.tab_menu_index); } }
+        }
+    }
+
+    // ─── Status Bar Popovers ─────────────────────────────────────────────────
+    if root.active_popover == "zoom" : Rectangle {
+        x: root.width - 360px;
+        y: root.height - 266px;
+        width: 112px;
+        background: #27282c;
+        border-width: 1px;
+        border-color: #32343a;
+        border-radius: 6px;
+
+        VerticalLayout {
+            padding: 4px;
+            spacing: 1px;
+            for pct in [75, 90, 100, 110, 125, 150, 175, 200] : MenuRow {
+                label: pct + "%";
+                checked: root.zoom_percent == pct;
+                clicked => { root.active_popover = ""; root.set_zoom(pct); editor_focus.focus(); }
+            }
+        }
+    }
+
+    if root.active_popover == "eol" : Rectangle {
+        x: root.width - 320px;
+        y: root.height - 128px;
+        width: 156px;
+        background: #27282c;
+        border-width: 1px;
+        border-color: #32343a;
+        border-radius: 6px;
+
+        VerticalLayout {
+            padding: 4px;
+            spacing: 1px;
+            MenuRow { label: "CRLF"; shortcut: "Windows"; checked: root.line_ending_label == "CRLF"; clicked => { root.active_popover = ""; root.set_line_ending("CRLF"); editor_focus.focus(); } }
+            MenuRow { label: "LF"; shortcut: "Unix"; checked: root.line_ending_label == "LF"; clicked => { root.active_popover = ""; root.set_line_ending("LF"); editor_focus.focus(); } }
+            MenuRow { label: "CR"; shortcut: "Classic"; checked: root.line_ending_label == "CR"; clicked => { root.active_popover = ""; root.set_line_ending("CR"); editor_focus.focus(); } }
+        }
+    }
+
+    if root.active_popover == "encoding" : Rectangle {
+        x: root.width - 270px;
+        y: root.height - 156px;
+        width: 196px;
+        background: #27282c;
+        border-width: 1px;
+        border-color: #32343a;
+        border-radius: 6px;
+
+        VerticalLayout {
+            padding: 4px;
+            spacing: 1px;
+            MenuRow { label: "UTF-8"; checked: root.encoding_label == "UTF-8"; clicked => { root.active_popover = ""; root.set_encoding("utf-8"); editor_focus.focus(); } }
+            MenuRow { label: "UTF-8 with BOM"; checked: root.encoding_label == "UTF-8 BOM"; clicked => { root.active_popover = ""; root.set_encoding("utf-8-bom"); editor_focus.focus(); } }
+            MenuRow { label: "UTF-16 LE"; checked: root.encoding_label == "UTF-16 LE"; clicked => { root.active_popover = ""; root.set_encoding("utf-16le"); editor_focus.focus(); } }
+            MenuRow { label: "ANSI (Windows-1252)"; checked: root.encoding_label == "ANSI (Windows-1252)"; clicked => { root.active_popover = ""; root.set_encoding("ansi"); editor_focus.focus(); } }
+        }
+    }
+
+    if root.active_popover == "lang" : Rectangle {
+        x: root.width - 232px;
+        y: root.height - 344px;
+        width: 224px;
+        height: 308px;
+        background: #27282c;
+        border-width: 1px;
+        border-color: #32343a;
+        border-radius: 6px;
+        clip: true;
+
+        VerticalLayout {
+            padding: 6px;
+            spacing: 4px;
+            LineEdit {
+                text: root.lang_filter;
+                placeholder-text: "Filter languages...";
+                edited(v) => {
+                    root.lang_filter = v;
+                    root.filter_languages(v);
+                }
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    spacing: 1px;
+                    alignment: start;
+                    MenuRow {
+                        label: "Auto-detect";
+                        clicked => { root.active_popover = ""; root.set_language("auto"); editor_focus.focus(); }
+                    }
+                    MenuDivider {}
+                    for opt in root.language_options : MenuRow {
+                        label: opt.label;
+                        checked: opt.active;
+                        clicked => { root.active_popover = ""; root.set_language(opt.id); editor_focus.focus(); }
+                    }
+                }
+            }
+        }
+    }
+
+    // ─── Docked Top-Right Find & Replace Card ────────────────────────────────
+    if root.find_open && !root.settings_open : Rectangle {
+        x: root.width - 420px;
+        y: 84px;
+        width: 404px;
+        background: #202124;
+        border-width: 1px;
+        border-color: #32343a;
+        border-radius: 8px;
+
+        VerticalLayout {
+            padding: 12px;
+            spacing: 8px;
+
+            HorizontalLayout {
+                spacing: 6px;
+                LineEdit {
+                    horizontal-stretch: 1;
+                    text: root.find_query;
+                    placeholder-text: "Find...";
+                    edited(val) => {
+                        root.find_query = val;
+                        root.find_query_changed(val);
+                    }
+                    accepted => { root.find_next(); }
+                }
+                DarkPillButton { compact: true; label: "Prev"; clicked => { root.find_prev(); } }
+                DarkPillButton { compact: true; label: "Next"; clicked => { root.find_next(); } }
+                DarkPillButton { compact: true; label: "×"; clicked => { root.close_find(); editor_focus.focus(); } }
+            }
+
+            if root.replace_open : HorizontalLayout {
+                spacing: 6px;
+                LineEdit {
+                    horizontal-stretch: 1;
+                    text: root.replace_query;
+                    placeholder-text: "Replace with...";
+                    edited(val) => { root.replace_query = val; }
+                }
+                DarkPillButton { compact: true; label: "Replace"; clicked => { root.replace_one(); } }
+                DarkPillButton { compact: true; label: "All"; clicked => { root.replace_all(); } }
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                CheckBox { text: "Aa"; checked: root.find_match_case; toggled => { root.toggle_find_case(); } }
+                CheckBox { text: "Word"; checked: root.find_whole_word; toggled => { root.toggle_find_word(); } }
+                CheckBox { text: "Regex"; checked: root.find_regex; toggled => { root.toggle_find_regex(); } }
+                Text {
+                    text: root.find_status;
+                    color: #9b9da3;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    horizontal-alignment: right;
+                }
+            }
+        }
+    }
+
+    // ─── Go To Line Modal (Ctrl+G) ───────────────────────────────────────────
+    if root.goto_open : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #00000066;
+
+        TouchArea { width: 100%; height: 100%; clicked => { root.close_goto(); editor_focus.focus(); } }
+
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: 120px;
+            width: 340px;
+            background: #202124;
+            border-width: 1px;
+            border-color: #32343a;
+            border-radius: 8px;
+
+            TouchArea { width: 100%; height: 100%; }
+
+            VerticalLayout {
+                padding: 16px;
+                spacing: 12px;
+                Text { text: "Go To Line"; color: #f0f0f2; font-size: 14px; font-weight: 600; }
+                LineEdit {
+                    text: root.goto_input;
+                    placeholder-text: "Line number (1.." + root.total_lines + ")";
+                    edited(v) => { root.goto_input = v; }
+                    accepted => { root.submit_goto(root.goto_input); editor_focus.focus(); }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+                    DarkPillButton { label: "Cancel"; clicked => { root.close_goto(); editor_focus.focus(); } }
+                    DarkPillButton { accent: true; label: "Go to line"; clicked => { root.submit_goto(root.goto_input); editor_focus.focus(); } }
+                }
+            }
+        }
+    }
+
+    // ─── Save / Don't Save / Cancel Modal ────────────────────────────────────
+    if root.confirm_close_open : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #00000080;
+
+        TouchArea { width: 100%; height: 100%; }
+
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: min(420px, parent.width - 36px);
+            background: #202124;
+            border-width: 1px;
+            border-color: #32343a;
+            border-radius: 8px;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 14px;
+                Text {
+                    text: root.confirm_close_title;
+                    color: #f0f0f2;
+                    font-size: 15px;
+                    font-weight: 600;
+                    wrap: TextWrap.word-wrap;
+                }
+                Text {
+                    text: root.confirm_close_subtitle;
+                    color: #9b9da3;
+                    font-size: 12px;
+                    wrap: TextWrap.word-wrap;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+                    DarkPillButton { accent: true; label: "Save"; clicked => { root.confirm_save_and_close(); editor_focus.focus(); } }
+                    DarkPillButton { label: "Don't Save"; clicked => { root.confirm_discard_and_close(); editor_focus.focus(); } }
+                    DarkPillButton { label: "Cancel"; clicked => { root.confirm_cancel_close(); editor_focus.focus(); } }
+                }
+            }
+        }
+    }
+
+    // ─── Keyboard Shortcuts Reference Modal ──────────────────────────────────
+    if root.shortcuts_open : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #00000080;
+
+        TouchArea { width: 100%; height: 100%; clicked => { root.shortcuts_open = false; editor_focus.focus(); } }
+
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: min(500px, parent.width - 36px);
+            height: min(430px, parent.height - 48px);
+            background: #202124;
+            border-width: 1px;
+            border-color: #32343a;
+            border-radius: 8px;
+
+            TouchArea { width: 100%; height: 100%; }
+
+            VerticalLayout {
+                padding: 18px;
+                spacing: 12px;
+
+                HorizontalLayout {
+                    Text { text: "Keyboard Shortcuts"; color: #f0f0f2; font-size: 15px; font-weight: 600; horizontal-stretch: 1; vertical-alignment: center; }
+                    DarkPillButton { compact: true; label: "Close"; clicked => { root.shortcuts_open = false; editor_focus.focus(); } }
+                }
+                Rectangle { height: 1px; background: #2c2e34; }
+                ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        MenuRow { label: "New Tab"; shortcut: "Ctrl+N"; enabled: false; }
+                        MenuRow { label: "Open File"; shortcut: "Ctrl+O"; enabled: false; }
+                        MenuRow { label: "Save / Save As"; shortcut: "Ctrl+S / Ctrl+Shift+S"; enabled: false; }
+                        MenuRow { label: "Save All"; shortcut: "Ctrl+Alt+S"; enabled: false; }
+                        MenuRow { label: "Close Tab"; shortcut: "Ctrl+W"; enabled: false; }
+                        MenuRow { label: "Next / Previous Tab"; shortcut: "Ctrl+Tab / Ctrl+Shift+Tab"; enabled: false; }
+                        MenuRow { label: "Undo / Redo"; shortcut: "Ctrl+Z / Ctrl+Y"; enabled: false; }
+                        MenuRow { label: "Find / Replace"; shortcut: "Ctrl+F / Ctrl+H"; enabled: false; }
+                        MenuRow { label: "Find Next / Previous"; shortcut: "F3 / Shift+F3"; enabled: false; }
+                        MenuRow { label: "Go To Line"; shortcut: "Ctrl+G"; enabled: false; }
+                        MenuRow { label: "Time / Date"; shortcut: "F5"; enabled: false; }
+                        MenuRow { label: "Match Bracket"; shortcut: "Ctrl+}"; enabled: false; }
+                        MenuRow { label: "Unicode Hex Toggle"; shortcut: "Alt+X"; enabled: false; }
+                        MenuRow { label: "Toggle Word Wrap"; shortcut: "Alt+Z"; enabled: false; }
+                        MenuRow { label: "Zoom In / Out / Reset"; shortcut: "Ctrl++ / Ctrl+- / Ctrl+0"; enabled: false; }
+                        MenuRow { label: "Settings"; shortcut: "Ctrl+,"; enabled: false; }
+                    }
+                }
+            }
+        }
+    }
+
+    // ─── Non-Blocking Toast Notification ─────────────────────────────────────
+    if root.toast_text != "" : Rectangle {
+        x: (root.width - min(520px, root.width - 32px)) / 2;
+        y: root.height - 68px;
+        width: min(520px, root.width - 32px);
+        height: 36px;
+        border-radius: 6px;
+        background: root.toast_error ? #382022 : #222824;
+        border-width: 1px;
+        border-color: root.toast_error ? #964b4b : #3d5c46;
+
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 6px;
+            spacing: 8px;
+            Text {
+                text: root.toast_text;
+                color: #f0f0f2;
+                font-size: 12px;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                overflow: TextOverflow.elide;
+            }
+            DarkPillButton { compact: true; label: "OK"; clicked => { root.dismiss_toast(); } }
         }
     }
 }

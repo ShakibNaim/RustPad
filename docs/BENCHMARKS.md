@@ -33,9 +33,9 @@ Record **actual measured values** from a stripped Windows 11 x64 release build (
 
 ## Version Comparison (Windows 11 Task Manager)
 
-Record real Task Manager measurements comparing **Rustpad v0.2.0** against **Rustpad v0.2.1**:
+Record real Task Manager measurements comparing **Rustpad v0.2.0** against **Rustpad v0.2.2**:
 
-| Metric | Rustpad v0.2.0 | Rustpad v0.2.1 |
+| Metric | Rustpad v0.2.0 | Rustpad v0.2.2 |
 | --- | --- | --- |
 | Total Windows Processes (Idle) | `TBD` | `TBD` |
 | Total Working Set RAM — 1 Empty Tab (MB) | `TBD` | `TBD` |

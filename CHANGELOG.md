@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.2] — Windows 11 Notepad Interface Redesign
+
+### Added
+- **Exact Gen 1/2 & Windows 11 Notepad Interface (`rustpad/ui/main.slint`)** — pure-Rust Slint UI redesigned with connected browser-style tabs (2px rust top accent, dirty dot turning to `×` on hover, middle-click close, right-click context menu, far-right `⚙` gear button), classic `File` / `Edit` / `View` dropdown menu bar with `Recent Files`, toggleable contextual Markdown toolbar, and clean Graphite Mica Dark layering (`#191a1e` / `#16171a` / `#141518` / `#202124` / `#27282c` / `#d97757`).
+- **Full-Page Windows 11 Settings View** — scrollable card-based Settings page (`←` Back button, pill toggles, dropdown selectors) covering **Appearance**, **Editor**, **Files & Startup**, **Windows Integration** (live per-component diagnostics, expandable 66-extension list, portable confirmation, `Open Windows Default Apps`, `Repair / Register`, `Remove`), **Recovery & Data** (`Reset defaults`, `Clear local data`), and **About** (`Version 0.2.2`, `Auto-updater: Off (offline only)`, `Naibur Shakib`).
+- **Interactive Status Bar Popovers & Parity Dialogs** — clickable `Ln, Col`, `chars · words` / `selected`, `Read-only`, `Mixed EOL`, `Raw MD / Formatted`, and upward popovers for **Zoom %**, **Line Ending (`CRLF`/`LF`/`CR`)**, **Encoding**, and searchable **Language** picker (25 formats + Auto-detect). Added `Save / Don't Save / Cancel` confirmation modal, floating **Find & Replace** card, **Go To Line** modal, **Keyboard Shortcuts** modal, `Save All`, `Revert to Saved`, `Duplicate Tab`, `Close Others` / `Close to Right` / `Close All`, `Copy File Name`, `Time / Date (F5)`, `Match Bracket (Ctrl+})`, and `Unicode Hex Toggle (Alt+X)`.
+- **Persistent Preferences & Recovery Controls (`rustpad/src/session.rs`)** — backward-compatible preference schema storing font family/size, line height, word wrap, line-numbers policy, tab size, indentation mode, status bar & Markdown toolbar visibility, startup behavior, default encoding/EOL, recovery toggle, and recent files.
+
+### Fixed
+- **NSIS Installer Encoding & Stale Release Assets** — replaced non-ASCII installer symbols with clean ASCII (`-` / `|`) and passed `/INPUTCHARSET UTF8` to `makensis.exe` to prevent mojibake; added automatic stale-asset cleanup in `.github/workflows/release.yml` so GitHub Releases only contain the latest `Rustpad_0.2.2_x64-setup.exe`, `Rustpad_0.2.2_x64-portable.exe`, and `SHA256SUMS.txt`.
+
+---
+
 ## [0.2.1] — Windows 11 Release
 
 ### Added

@@ -21,9 +21,9 @@ fn main() {
         res.set("LegalCopyright", "Copyright © 2026 Naibur Shakib");
         res.set("OriginalFilename", "rustpad.exe");
         res.set("InternalName", "Rustpad");
-        // Version 0.2.1.0 -> packed 0xMMMM_mmmm_PPPP_pppp
-        res.set_version_info(winresource::VersionInfo::PRODUCTVERSION, 0x0000_0002_0001_0000);
-        res.set_version_info(winresource::VersionInfo::FILEVERSION, 0x0000_0002_0001_0000);
+        // Version 0.2.2.0 -> packed 0xMMMM_mmmm_PPPP_pppp
+        res.set_version_info(winresource::VersionInfo::PRODUCTVERSION, 0x0000_0002_0002_0000);
+        res.set_version_info(winresource::VersionInfo::FILEVERSION, 0x0000_0002_0002_0000);
         res.compile()
             .expect("Failed to compile Windows icon/version resources for rustpad");
     }
