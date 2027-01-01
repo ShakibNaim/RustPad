@@ -1291,7 +1291,7 @@ export default function App() {
         pushToast(
           'error',
           `Cannot open ${file.name}`,
-          `File is ${mb} MB on disk, exceeding Rustpad v0.2.0's 50 MB on-disk file limit.`
+          `File is ${mb} MB on disk, exceeding Rustpad v0.2.1's 50 MB on-disk file limit.`
         );
         continue;
       }

@@ -31,8 +31,8 @@ export struct MarkdownBlockData {
 
 export component MainWindow inherits Window {
     title: root.window_title;
-    width: 1160px;
-    height: 760px;
+    preferred-width: 1160px;
+    preferred-height: 760px;
     min-width: 560px;
     min-height: 400px;
     background: #191a1e;
@@ -222,7 +222,7 @@ export component MainWindow inherits Window {
                                             color: tab.active ? #f0f0f2 : #9aa0a6;
                                             font-size: 12px;
                                             vertical-alignment: center;
-                                            overflow: elide;
+                                            overflow: TextOverflow.elide;
                                         }
                                     }
                                 }
@@ -355,7 +355,7 @@ export component MainWindow inherits Window {
                         return reject;
                     }
                     root.caret_blink_on = true;
-                    if (event.text == Key.BackSpace) {
+                    if (event.text == Key.Backspace) {
                         return root.editor_key_pressed("backspace", "", event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject;
                     }
                     if (event.text == Key.Delete) {
@@ -545,32 +545,32 @@ export component MainWindow inherits Window {
                             color: #f0f0f2;
                             font-size: 26px;
                             font-weight: 700;
-                            wrap: word-wrap;
+                            wrap: TextWrap.word-wrap;
                         }
                         if blk.kind == "h2" : Text {
                             text: blk.text;
                             color: #f0f0f2;
                             font-size: 20px;
                             font-weight: 700;
-                            wrap: word-wrap;
+                            wrap: TextWrap.word-wrap;
                         }
                         if blk.kind == "h3" : Text {
                             text: blk.text;
                             color: #d97757;
                             font-size: 16px;
                             font-weight: 600;
-                            wrap: word-wrap;
+                            wrap: TextWrap.word-wrap;
                         }
                         if blk.kind == "p" : Text {
                             text: blk.text;
                             color: #d8dae0;
                             font-size: 14px;
-                            wrap: word-wrap;
+                            wrap: TextWrap.word-wrap;
                         }
                         if blk.kind == "li" : HorizontalLayout {
                             spacing: 8px;
                             Text { text: blk.meta; color: #d97757; font-size: 14px; font-weight: 600; }
-                            Text { text: blk.text; color: #d8dae0; font-size: 14px; wrap: word-wrap; horizontal-stretch: 1; }
+                            Text { text: blk.text; color: #d8dae0; font-size: 14px; wrap: TextWrap.word-wrap; horizontal-stretch: 1; }
                         }
                         if blk.kind == "quote" : Rectangle {
                             background: #202124;
@@ -579,7 +579,7 @@ export component MainWindow inherits Window {
                                 padding: 10px;
                                 spacing: 10px;
                                 Rectangle { width: 3px; background: #d97757; border-radius: 2px; }
-                                Text { text: blk.text; color: #b5bac2; font-size: 14px; wrap: word-wrap; horizontal-stretch: 1; }
+                                Text { text: blk.text; color: #b5bac2; font-size: 14px; wrap: TextWrap.word-wrap; horizontal-stretch: 1; }
                             }
                         }
                         if blk.kind == "code" : Rectangle {
@@ -600,7 +600,7 @@ export component MainWindow inherits Window {
                                     color: #f0f0f2;
                                     font-family: root.editor_font_family;
                                     font-size: 13px;
-                                    wrap: word-wrap;
+                                    wrap: TextWrap.word-wrap;
                                 }
                             }
                         }
@@ -717,7 +717,7 @@ export component MainWindow inherits Window {
                         font-size: 12px;
                         vertical-alignment: center;
                         horizontal-stretch: 1;
-                        overflow: elide;
+                        overflow: TextOverflow.elide;
                     }
                     Button { text: "OK"; clicked => { root.dismiss_toast(); } }
                 }
@@ -795,7 +795,7 @@ export component MainWindow inherits Window {
                             text: root.win_status_summary;
                             color: #9aa0a6;
                             font-size: 12px;
-                            wrap: word-wrap;
+                            wrap: TextWrap.word-wrap;
                         }
                         HorizontalLayout {
                             spacing: 8px;
@@ -805,10 +805,10 @@ export component MainWindow inherits Window {
                         Rectangle { vertical-stretch: 1; }
 
                         Text {
-                            text: "Rustpad Native Prototype v0.2.0 · Pure Rust + Slint Fluent Dark + ropey + syntect + pulldown-cmark · 100% offline, zero AI, zero telemetry, Auto-updater: Off.";
+                            text: "Rustpad Native Prototype v0.2.1 · Pure Rust + Slint Fluent Dark + ropey + syntect + pulldown-cmark · 100% offline, zero AI, zero telemetry, Auto-updater: Off.";
                             color: #7c828d;
                             font-size: 11px;
-                            wrap: word-wrap;
+                            wrap: TextWrap.word-wrap;
                         }
                     }
                 }

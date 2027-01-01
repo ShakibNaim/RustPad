@@ -16,7 +16,7 @@ use std::rc::Rc;
 use arboard::Clipboard;
 use rfd::FileDialog;
 use ropey::Rope;
-use slint::{Color, ModelRc, SharedString, VecModel};
+use slint::{Color, ComponentHandle, ModelRc, SharedString, VecModel};
 use syntect::highlighting::ThemeSet;
 use syntect::parsing::SyntaxSet;
 
@@ -446,8 +446,11 @@ fn refresh_find_matches(ui: &MainWindow, st: &mut AppState) {
                 ui.set_find_status(SharedString::from("No matches"));
             } else {
                 st.find_cursor = min(st.find_cursor, count - 1);
-                let m = &st.find_matches[st.find_cursor];
-                st.active_mut().set_selection(m.start_char, m.end_char);
+                let (s_char, e_char) = {
+                    let m = &st.find_matches[st.find_cursor];
+                    (m.start_char, m.end_char)
+                };
+                st.active_mut().set_selection(s_char, e_char);
                 st.ensure_cursor_visible();
                 ui.set_find_status(SharedString::from(format!(
                     "{}/{}{}",
@@ -1018,8 +1021,11 @@ fn main() -> Result<(), slint::PlatformError> {
                 refresh_find_matches(&ui, &mut st);
             } else {
                 st.find_cursor = (st.find_cursor + 1) % st.find_matches.len();
-                let m = &st.find_matches[st.find_cursor];
-                st.active_mut().set_selection(m.start_char, m.end_char);
+                let (s_char, e_char) = {
+                    let m = &st.find_matches[st.find_cursor];
+                    (m.start_char, m.end_char)
+                };
+                st.active_mut().set_selection(s_char, e_char);
                 st.ensure_cursor_visible();
                 ui.set_find_status(SharedString::from(format!(
                     "{}/{}",
@@ -1041,8 +1047,11 @@ fn main() -> Result<(), slint::PlatformError> {
             } else {
                 let count = st.find_matches.len();
                 st.find_cursor = (st.find_cursor + count - 1) % count;
-                let m = &st.find_matches[st.find_cursor];
-                st.active_mut().set_selection(m.start_char, m.end_char);
+                let (s_char, e_char) = {
+                    let m = &st.find_matches[st.find_cursor];
+                    (m.start_char, m.end_char)
+                };
+                st.active_mut().set_selection(s_char, e_char);
                 st.ensure_cursor_visible();
                 ui.set_find_status(SharedString::from(format!("{}/{}", st.find_cursor + 1, count)));
             }

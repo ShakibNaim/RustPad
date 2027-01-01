@@ -59,7 +59,9 @@ jobs:
       - name: Cache Rust build artifacts
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
+          workspaces: |
+            src-tauri
+            rustpad-native
 
       - name: Install frontend dependencies
         run: npm install
@@ -70,13 +72,19 @@ jobs:
       - name: Run frontend typecheck
         run: npm run lint
 
-      - name: Run Rust unit tests
+      - name: Run Tauri Rust unit tests
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
-      - name: Build Windows 11 x64 release & NSIS installer
+      - name: Run pure-Rust native unit tests
+        run: cargo test --manifest-path rustpad-native/Cargo.toml
+
+      - name: Build Windows 11 x64 release & NSIS installer (Track A)
         run: npx --yes @tauri-apps/cli@2 build --target x86_64-pc-windows-msvc
 
-      - name: Package installer & portable executable
+      - name: Build pure-Rust single-process executable (Track B)
+        run: cargo build --release --manifest-path rustpad-native/Cargo.toml --target x86_64-pc-windows-msvc
+
+      - name: Package installer & portable executables
         id: pkg
         shell: pwsh
         run: |
@@ -102,8 +110,16 @@ jobs:
           $portableName = "Rustpad_${version}_x64-portable.exe"
           Copy-Item $portableSrc (Join-Path $outDir $portableName) -Force
 
+          $nativeSrc = "rustpad-native/target/x86_64-pc-windows-msvc/release/rustpad-native.exe"
+          if (-not (Test-Path $nativeSrc)) {
+            throw "Pure-Rust native executable not found at $nativeSrc"
+          }
+          $nativeName = "RustpadNative_${version}_x64-portable.exe"
+          Copy-Item $nativeSrc (Join-Path $outDir $nativeName) -Force
+
           "setup_name=$setupName" >> $env:GITHUB_OUTPUT
           "portable_name=$portableName" >> $env:GITHUB_OUTPUT
+          "native_name=$nativeName" >> $env:GITHUB_OUTPUT
 
       - name: Sign Windows executables (optional when certificate secrets are configured)
         id: sign
@@ -132,7 +148,7 @@ jobs:
             if (Test-Path $certPath) { Remove-Item $certPath -Force }
           }
 
-      - name: Generate SHA-256 checksums & release notes
+      - name: Generate SHA-256 checksums & detailed release notes
         shell: pwsh
         run: |
           $version = "${{ steps.meta.outputs.version }}"
@@ -140,6 +156,7 @@ jobs:
           $sha = "${{ steps.meta.outputs.sha }}"
           $setupName = "${{ steps.pkg.outputs.setup_name }}"
           $portableName = "${{ steps.pkg.outputs.portable_name }}"
+          $nativeName = "${{ steps.pkg.outputs.native_name }}"
           $signed = "${{ steps.sign.outputs.signed }}"
 
           $sumLines = @()
@@ -149,45 +166,52 @@ jobs:
             $sumLines += "$hash  $($file.Name)"
             if ($file.Name -eq $setupName) { $setupHash = $hash; $setupSize = "$sizeMb MB" }
             if ($file.Name -eq $portableName) { $portableHash = $hash; $portableSize = "$sizeMb MB" }
+            if ($file.Name -eq $nativeName) { $nativeHash = $hash; $nativeSize = "$sizeMb MB" }
           }
           $sumLines | Out-File -FilePath "release-assets/SHA256SUMS.txt" -Encoding ascii
 
           $signNote = if ($signed -eq "true") {
             "Authenticode-signed release build."
           } else {
-            "**Note:** This build is currently unsigned. Windows SmartScreen may show an *Unknown publisher* prompt on first launch — click **More info → Run anyway**, or verify the SHA-256 hash below."
+            "**Note:** These builds are currently unsigned. Windows SmartScreen may show an *Unknown publisher* prompt on first launch — click **More info → Run anyway**, or verify any SHA-256 hash below."
           }
 
           $changelogExcerpt = if (Test-Path "CHANGELOG.md") {
             (Get-Content "CHANGELOG.md" -Raw).Trim()
           } else {
-            "Initial Windows 11 x64 release of Rustpad."
+            "Windows 11 x64 release of Rustpad."
           }
 
           $notes = @"
-          # Rustpad $tag
+          # Rustpad $tag — Low-Memory WebView2 & Pure-Rust Native Preview
 
-          Lightweight, bloat-free, 100% AI-free dark-mode **Windows 11** Notepad alternative built with **Rust + Tauri 2 + React + CodeMirror 6**.
+          Lightweight, bloat-free, 100% AI-free dark-mode **Windows 11** Notepad alternative — now shipping **both** our production Tauri 2 + trimmed WebView2 edition **and** our experimental single-process pure-Rust native edition side by side.
 
           ## Downloads (Windows 11 x64)
 
-          | Asset | Description | Size | SHA-256 |
-          | :--- | :--- | :---: | :--- |
-          | ``$setupName`` | Recommended NSIS installer (current-user install, clean uninstall) | $setupSize | ``$setupHash`` |
-          | ``$portableName`` | Standalone portable executable (no installer needed) | $portableSize | ``$portableHash`` |
-          | ``SHA256SUMS.txt`` | Checksum manifest for integrity verification | — | — |
+          | Asset | Edition | Description | Size | SHA-256 |
+          | :--- | :--- | :--- | :---: | :--- |
+          | ``$setupName`` | Production (Tauri 2 + WebView2) | Recommended NSIS installer (Windows 11 Open With, Default Apps, ``New → Text Document``, trimmed WebView2 overhead) | $setupSize | ``$setupHash`` |
+          | ``$portableName`` | Production (Tauri 2 + WebView2) | Standalone portable executable (no installer needed) | $portableSize | ``$portableHash`` |
+          | ``$nativeName`` | Native Preview (Pure Rust + Slint) | Experimental single-process executable (zero ``msedgewebview2.exe`` child processes, ``ropey`` + 25-language ``syntect`` + native Markdown preview) | $nativeSize | ``$nativeHash`` |
+          | ``SHA256SUMS.txt`` | Verification | Checksum manifest covering all three executables | — | — |
 
           $signNote
+
+          ### Which download should I pick?
+          - **Daily driver (most users):** Choose ``$setupName`` for full Windows 11 shell integration, CodeMirror 6 editing, and trimmed WebView2 feature overhead.
+          - **Lowest RAM / single process benchmark:** Try ``$nativeName`` alongside Task Manager to compare pure-Rust single-process memory usage with zero WebView2 runtime processes.
 
           ### Verify checksum (PowerShell)
           ``````powershell
           Get-FileHash .\$setupName -Algorithm SHA256
+          Get-FileHash .\$nativeName -Algorithm SHA256
           ``````
 
-          ## System Requirements
-          - **OS:** Windows 11 x64 (uses built-in WebView2 Runtime — no Chromium bundled)
+          ## System Requirements & Privacy
+          - **OS:** Windows 11 x64 (Track A uses built-in WebView2 Runtime; Track B runs directly as native machine code with zero browser processes)
           - **Build:** Commit ``$sha`` · Version ``$version``
-          - **Privacy:** 100% offline · Zero AI · Zero telemetry · Zero outbound network requests
+          - **Privacy:** 100% offline · Zero AI · Zero telemetry · Zero auto-updater network traffic
 
           ---
 
@@ -210,7 +234,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
-          name: Rustpad ${{ steps.meta.outputs.tag }}
+          name: Rustpad ${{ steps.meta.outputs.tag }} — Low-Memory WebView2 & Pure-Rust Native Preview
           target_commitish: ${{ github.sha }}
           body_path: release-notes.md
           draft: ${{ inputs.draft == true }}

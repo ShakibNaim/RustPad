@@ -75,13 +75,13 @@ Windows 11 Notepad gained helpful features like tabs and Markdown—along with b
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-> **Note:** **Rustpad v0.2.0** (`src-tauri/`) is the authoritative Windows 11 desktop release (now with safe WebView2 background-feature & heap flags in `src-tauri/tauri.conf.json`). Running `npm run dev` launches the interactive browser preview using an IndexedDB / File System Access adapter.
+> **Note:** **Rustpad v0.2.1** (`src-tauri/`) is the authoritative Windows 11 desktop release (upgraded from `v0.2.0` with safe WebView2 background-feature & heap flags in `src-tauri/tauri.conf.json`). Running `npm run dev` launches the interactive browser preview using an IndexedDB / File System Access adapter.
 
 ---
 
 ## Pure-Rust Native Prototype (`rustpad-native/`)
 
-Alongside v0.2.0, the separate [`rustpad-native/`](./rustpad-native/Cargo.toml) crate provides an experimental **single-process** native desktop prototype built with **Slint (`fluent-dark`) + `ropey` + `syntect` + `pulldown-cmark`** (eliminating `msedgewebview2.exe` child processes):
+Alongside v0.2.1, the separate [`rustpad-native/`](./rustpad-native/Cargo.toml) crate provides an experimental **single-process** native desktop prototype built with **Slint (`fluent-dark`) + `ropey` + `syntect` + `pulldown-cmark`** (eliminating `msedgewebview2.exe` child processes):
 
 - **All 25 languages** with lazy viewport highlighting (`syntect`) + plain-text / log line-number defaults
 - **Context-sensitive Markdown tools** + safe native block **Preview** (zero HTML injection)
@@ -157,10 +157,10 @@ The installer is output to `src-tauri/target/release/bundle/nsis/`.
 
 ### Automated GitHub Actions Build & Optional Code Signing
 
-This repository includes two Windows x64 build workflows:
+This repository includes two Windows x64 release workflows:
 
-- **[`.github/workflows/release.yml`](./.github/workflows/release.yml)** — Push a release tag such as `v0.2.0` (or trigger via **Actions → Run workflow**) to test and build the Windows 11 x64 NSIS installer + portable `.exe` for **Rustpad v0.2.0**.
-- **[`.github/workflows/native-preview.yml`](./.github/workflows/native-preview.yml)** — Runs automatically on changes to `rustpad-native/**` (or via **Actions → Build Native Prototype Preview → Run workflow**) to run `cargo test` and build the portable **`RustpadNative_0.2.0_x64-portable.exe`** workflow artifact.
+- **[`.github/workflows/release.yml`](./.github/workflows/release.yml)** — Push a release tag such as `v0.2.1` (or trigger via **Actions → Run workflow**) to test, build, and publish a full GitHub Release containing `Rustpad_0.2.1_x64-setup.exe`, `Rustpad_0.2.1_x64-portable.exe`, and `RustpadNative_0.2.1_x64-portable.exe` plus `SHA256SUMS.txt`.
+- **[`.github/workflows/native-preview.yml`](./.github/workflows/native-preview.yml)** — Runs automatically on `main` pushes touching `rustpad-native/**` (or via **Actions → Build Native Prototype Preview → Run workflow**) to run `cargo test`, build **`RustpadNative_0.2.1_x64-portable.exe`**, and publish the detailed `v0.2.1-native` GitHub Pre-Release.
 
 To **Authenticode-sign** the `.exe` and installer in `release.yml` (never commit certificates or private keys to Git):
 
@@ -168,7 +168,7 @@ To **Authenticode-sign** the `.exe` and installer in `release.yml` (never commit
 2. Add these secrets under **GitHub Repository → Settings → Secrets and variables → Actions**:
    - `WINDOWS_CERTIFICATE` — Base64-encoded `.pfx` certificate
    - `WINDOWS_CERTIFICATE_PASSWORD` — Certificate password
-3. Push a release tag (`git tag v0.2.0 && git push origin v0.2.0`). The workflow builds, optionally signs when those secrets are configured, and uploads the installer to the draft GitHub Release.
+3. Push a release tag (`git tag v0.2.1 && git push origin v0.2.1`). The workflow builds, optionally signs when those secrets are configured, and publishes the detailed GitHub Release.
 
 ### Live Web Preview (GitHub Pages) & Search Metadata
 

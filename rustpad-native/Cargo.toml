@@ -1,6 +1,6 @@
 [package]
 name = "rustpad-native"
-version = "0.2.0"
+version = "0.2.1"
 description = "Standalone pure-Rust single-process Fluent Dark prototype for Rustpad (Slint + ropey + syntect + pulldown-cmark)"
 authors = ["Naibur Shakib"]
 license = "Apache-2.0"

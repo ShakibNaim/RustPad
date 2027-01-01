@@ -140,7 +140,7 @@ export function createWebAdapter(): PlatformBridge {
     ledgerInProgress: false,
     ledgerSchemaValid: true,
     autoUpdaterEnabled: false,
-    appVersion: '0.2.0',
+    appVersion: '0.2.1',
   };
 
   return {

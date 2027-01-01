@@ -191,7 +191,7 @@ export function WindowsIntegrationSection({
               <div>
                 <div className="text-[13px] text-[#e6e6e8]">Explorer launch &amp; single-instance tabs</div>
                 <div className="mt-0.5 text-[11px] text-[#8e9198]">
-                  Max file size on disk: 50 MB (v0.2.0 policy, consistent across all open methods).
+                  Max file size on disk: 50 MB (v0.2.1 policy, consistent across all open methods).
                 </div>
               </div>
               <StatusLabel ok={status.explorerLaunchReady} okText="Ready" offText="Unavailable" />

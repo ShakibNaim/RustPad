@@ -479,7 +479,7 @@ export function SettingsView({
               </span>
             }
             description="Lightweight, bloat-free, AI-free dark-mode Windows 11 Notepad alternative."
-            control={<span className="text-xs text-[#9b9da3] tabular-nums">Version 0.2.0</span>}
+            control={<span className="text-xs text-[#9b9da3] tabular-nums">Version 0.2.1</span>}
           />
           <Row
             label="Auto-updater"
