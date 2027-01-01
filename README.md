@@ -14,6 +14,7 @@ Powered by **pure Rust + Slint + `ropey` + `syntect` + `pulldown-cmark`** (zero 
 ![WebView](https://img.shields.io/badge/WebView2%20%2F%20Electron-None-191a1e?style=flat-square)
 ![Privacy](https://img.shields.io/badge/Telemetry-Zero-191a1e?style=flat-square&color=7eb282)
 ![AI](https://img.shields.io/badge/AI%20%2F%20Copilot-None-191a1e?style=flat-square&color=d97757)
+[![CI](https://github.com/ShakibNaim/RustPad/actions/workflows/ci.yml/badge.svg)](https://github.com/ShakibNaim/RustPad/actions/workflows/ci.yml)
 [![Latest Release](https://img.shields.io/github/v/release/ShakibNaim/RustPad?style=flat-square&color=d97757&label=Release)](https://github.com/ShakibNaim/RustPad/releases/latest)
 
 <br />
@@ -50,16 +51,16 @@ This repository contains three clear targets—**`rustpad/` is the shipped Windo
 
 ## Feature Overview
 
-| Category | What's Included |
+| Category | What's Included (`rustpad/` v0.2.2) |
 | :--- | :--- |
-| **Tabs & Session** | Browser-style draggable tabs, middle-click close, dirty indicators, `Save / Don't Save / Cancel` prompts, right-click context menu (`Close`, `Close Others`, `Close to Right`, `Duplicate`, `Copy File Name`), automatic session restore (content, cursor, selection, scroll, language). |
-| **Syntax Highlighting** | **25 formats** lazy-loaded on demand: Plain Text, Rust, TypeScript, TSX, JavaScript, JSX, Python, JSON, TOML, YAML, HTML, CSS/SCSS, SQL, C, C++, C#, Go, Java, Shell/Bash, PowerShell, Markdown, XML, INI/Properties/ENV, Diff/Patch, and Log. |
-| **Windows 11 Parity** | `File` / `Edit` / `View` menus, Recent Files, `Save All`, `Revert`, native `Print`, `Time/Date (F5)`, `Go To Line (Ctrl+G)`, `Zoom (Ctrl+±/0)`, `Word Wrap (Alt+Z)`, `Match Bracket (Ctrl+})`, `Unicode Hex Toggle (Alt+X)`, interactive status bar. |
-| **Markdown Tools** | Context-sensitive formatting strip that appears **only** when editing Markdown files (Bold, Italic, Strikethrough, Headings H1–H3, Lists, Inline/Block Code, Links, Table inserter, Clear Formatting) + safe React-based **Raw / Formatted** preview. |
+| **Tabs & Session** | Browser-style connected tabs, middle-click close, dirty indicators, `Save / Don't Save / Cancel` prompts, right-click context menu (`Close`, `Close Others`, `Close to Right`, `Duplicate`, `Copy File Name`), local session restore (content, preferences, recent files). |
+| **Syntax Highlighting** | **25 formats** via `syntect`: Plain Text, Rust, TypeScript, TSX, JavaScript, JSX, Python, JSON, TOML, YAML, HTML, CSS/SCSS, SQL, C, C++, C#, Go, Java, Shell/Bash, PowerShell, Markdown, XML, INI/Properties/ENV, Diff/Patch, and Log. |
+| **Windows 11 Parity** | `File` / `Edit` / `View` menus, `Recent Files`, `Save All`, `Revert to Saved`, `Time / Date (F5)`, `Go To Line (Ctrl+G)`, `Zoom (Ctrl+±/0)`, `Word Wrap (Alt+Z)`, `Match Bracket (Ctrl+})`, `Unicode Hex Toggle (Alt+X)`, interactive status bar popovers, and full-page **Settings** view. |
+| **Markdown Tools** | Context-sensitive formatting strip shown **only** on Markdown tabs + zero-HTML native `pulldown-cmark` **Raw / Formatted** block preview. |
 | **Encoding & Line Endings** | Exact BOM sniffing and round-trips for `UTF-8`, `UTF-8 BOM`, `UTF-16 LE`, and `ANSI` plus `CRLF`, `LF`, and `CR` (including mixed-EOL detection). Ambiguous legacy bytes are flagged and preserved safely until you pick a decoding. |
-| **Find & Replace** | Docked top-right floating bar (`Ctrl+F` / `Ctrl+H`) with Match Case, Whole Word, Regex, cooperative cancellable match counting, nested-quantifier safety guard, and elapsed-time budget. |
-| **Reliability & Safety** | Atomic temp-file writes (`create_new(true)` + `sync_all` + `.rustpad.bak` rollback), separate debounced recovery snapshots with monotonic `docGeneration` validation (stale snapshots can never overwrite newer saved files), external file-change detection with **Reload / Keep / Compare**. |
-| **Smart Defaults** | Auto line numbers (on for code/markup/config, off for Plain Text/Log), smart spellcheck (off for code/configs/logs), large-file & long-line processing budgets with plain-text fallback. |
+| **Find & Replace** | Floating card (`Ctrl+F` / `Ctrl+H`) with Match Case, Whole Word, Regex, nested-quantifier ReDoS safety guard, 256-char pattern limit, `1 MB` compiled regex cap, and 450 ms time budget. |
+| **Reliability & Safety** | Exclusive atomic temp-file writes (`create_new(true)` + PID/nonce + `flush` + `sync_all` + `.rustpad.bak` rollback), 50 MB on-disk read/write cap, and local crash-recovery session persistence. |
+| **Smart Defaults** | Auto line numbers (on for code/markup/config, off for Plain Text/Log), pure-user HKCU Windows 11 Explorer integration (66 Open With types, Default Apps, context menu, `New → Text Document`), and token-authenticated single-instance tab forwarding. |
 
 ---
 
@@ -117,21 +118,25 @@ makensis.exe /INPUTCHARSET UTF8 /DVERSION=0.2.2 rustpad/installer/rustpad.nsi
 | `Ctrl+Alt+S` | Save All | `F5` | Insert Time / Date |
 | `Ctrl+W` | Close Tab | `Ctrl+}` | Match Bracket |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / Previous Tab | `Alt+X` | Unicode Hex Toggle (`2014` ↔ `—`) |
-| `Ctrl+P` | Print… | `Alt+Z` | Toggle Word Wrap |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / Redo | `Alt+Z` | Toggle Word Wrap |
 | `Ctrl++` / `Ctrl+-` / `Ctrl+0` | Zoom In / Out / Reset | `Ctrl+,` | Settings |
-| `Ctrl+B` / `Ctrl+I` | Bold / Italic (Markdown Raw) | `Ctrl+Z` / `Ctrl+Y` | Undo / Redo |
+| `Ctrl+B` / `Ctrl+I` | Bold / Italic (Markdown Raw) | `Ctrl+A` | Select All |
 
-See [`docs/SHORTCUT_TEST_MATRIX.md`](./docs/SHORTCUT_TEST_MATRIX.md) for the legacy `src-tauri/` / WebView2 interception test checklist.
+> The interactive browser preview (`src/`) also includes `Ctrl+P` printing and draggable tab reordering; see [`docs/SHORTCUT_TEST_MATRIX.md`](./docs/SHORTCUT_TEST_MATRIX.md) for the legacy `src-tauri/` / WebView2 interception test checklist.
 
 ---
 
 ## Security & Privacy Safeguards
 
-- **Canonical path allowlist (`AllowedPaths`)**: Rust commands only read, write, stat, or watch files explicitly approved by the user through native Open / Save As dialogs.
-- **Exclusive atomic writes**: Temp files are created with `create_new(true)`, PID + nanosecond nonce, flushed with `sync_all()`, bounded to 50 MB, and rolled back on failure.
-- **Least-privilege capabilities**: No unrestricted filesystem scope, no shell execution plugin, no auto-updater, and strict offline Content Security Policy (`connect-src 'self'`).
-- **Safe Markdown rendering**: Parsed strictly into React elements (zero `dangerouslySetInnerHTML`), blocking `javascript:`, `data:`, control characters, and protocol-relative (`//`) URLs.
-- **ReDoS & memory protection**: Find/Replace blocks nested-quantifier regexes and enforces a 450 ms time budget; drag-and-drop enforces a 50 MB size guard and strips control/path characters from tab titles.
+Every claim below is enforced directly inside `rustpad/` (and verified on PRs by [`.github/workflows/ci.yml`](./.github/workflows/ci.yml)):
+
+- **Bounded canonical file I/O (`rustpad/src/file_io.rs`)**: Reads canonicalize paths (`fs::canonicalize`), verify `meta.is_file()`, and enforce a strict **50 MB** on-disk limit for both reads and writes.
+- **Exclusive atomic writes (`rustpad/src/file_io.rs`)**: Temp files are opened with `create_new(true)` plus PID and nanosecond nonce, flushed with `flush()` + `sync_all()`, swapped via `.rustpad.bak`, and rolled back automatically on failure.
+- **Zero-HTML native Markdown preview (`rustpad/src/markdown.rs`)**: `pulldown-cmark` parses directly into typed Slint `MarkdownBlock` structs (zero HTML or WebView rendering) and blocks `javascript:`, `data:`, `vbscript:`, control characters, and protocol-relative (`//`) URLs.
+- **ReDoS & memory protection (`rustpad/src/search.rs`)**: Blocks nested-quantifier regex patterns (e.g. `(a+)+`), caps pattern length at 256 chars, caps compiled regex size at `1 MB`, and stops scanning after 450 ms.
+- **Token-authenticated single-instance IPC (`rustpad/src/single_instance.rs`)**: Binds strictly to loopback (`127.0.0.1:0`) and validates a per-process random token before accepting or acknowledging forwarded file paths.
+- **Strict per-user Windows ownership ledger (`rustpad/src/win_integration.rs`)**: Writes strictly under `HKCU` (zero UAC admin elevation) and isolates `installer` vs `portable` ownership so uninstalling never deletes the other mode's registrations.
+- **Zero network, AI, or auto-updater (`rustpad/Cargo.toml`)**: Verified in CI to contain no HTTP client, telemetry, or AI SDK crates; **Auto-updater: Off** is surfaced inside **Settings → About**.
 
 ---
 
@@ -159,9 +164,10 @@ npm run build
 
 The desktop executable is output to `rustpad/target/release/rustpad.exe`.
 
-### Automated GitHub Actions Build & Optional Code Signing
+### Automated GitHub Actions (CI, Releases & Optional Code Signing)
 
-[`.github/workflows/release.yml`](./.github/workflows/release.yml) runs automatically on every push to `main` (and on `v*` tags or manual workflow run) to test, build, and publish the **2 latest Windows 11 x64 executables** cleanly tagged as **Latest** on GitHub Releases:
+- **[`.github/workflows/ci.yml`](./.github/workflows/ci.yml)** runs on pull requests and pushes to `main`: verifies `LICENSE`, version alignment, offline/AI-free dependencies, NSIS ASCII strings, web preview tests/build, plus Windows x64 `cargo test`, release build, PE/FileVersion checks, clean NSIS installer compilation, and a 3-second startup smoke test.
+- **[`.github/workflows/release.yml`](./.github/workflows/release.yml)** runs on every push to `main` (and on `v*` tags or manual workflow run) to test, build, and publish the **2 latest Windows 11 x64 executables** cleanly tagged as **Latest** on GitHub Releases:
 
 - **`Rustpad_0.2.2_x64-setup.exe`** — Per-user NSIS installer (Start Menu & Desktop shortcut checkboxes, 66 Open With types, Default Apps, `New → Text Document`, right-click menu, single-instance tabs, uninstall-first Reinstall/Uninstall/Cancel flow, and keep/erase user data prompt)
 - **`Rustpad_0.2.2_x64-portable.exe`** — Standalone portable executable
@@ -186,8 +192,9 @@ To **Authenticode-sign** both executables (never commit certificates or private 
 
 ## Documentation
 
-- [`docs/BENCHMARKS.md`](./docs/BENCHMARKS.md) — Repeatable Windows 11 release benchmark matrix (`1 KB` to `50 MB`)
-- [`docs/SHORTCUT_TEST_MATRIX.md`](./docs/SHORTCUT_TEST_MATRIX.md) — WebView2 keyboard shortcut test matrix
+- [`docs/BENCHMARKS.md`](./docs/BENCHMARKS.md) — Repeatable Windows 11 release benchmark matrix (`1 KB` to `50 MB`) for `rustpad/`
+- [`docs/SHORTCUT_TEST_MATRIX.md`](./docs/SHORTCUT_TEST_MATRIX.md) — Legacy `src-tauri/` / WebView2 keyboard shortcut checklist
+- [`src-tauri/README.md`](./src-tauri/README.md) — Archived legacy Tauri 2 reference notice
 
 ---
 

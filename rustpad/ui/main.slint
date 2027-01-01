@@ -48,23 +48,24 @@ component MenuRow inherits Rectangle {
     in property <bool> checked: false;
     in property <bool> enabled: true;
     in property <bool> has_submenu: false;
+    in property <bool> reference: false;
     callback clicked();
 
     height: 27px;
     border-radius: 3px;
-    background: root.enabled && ta.has-hover ? #33363d : transparent;
+    background: !root.reference && root.enabled && ta.has-hover ? #33363d : transparent;
 
     ta := TouchArea {
-        enabled: root.enabled;
+        enabled: !root.reference && root.enabled;
         clicked => { root.clicked(); }
     }
 
     HorizontalLayout {
-        padding-left: 8px;
+        padding-left: root.reference ? 4px : 8px;
         padding-right: 10px;
         spacing: 8px;
 
-        Text {
+        if !root.reference : Text {
             width: 14px;
             text: root.checked ? "✓" : "";
             color: #d97757;
@@ -75,7 +76,7 @@ component MenuRow inherits Rectangle {
         }
         Text {
             text: root.label;
-            color: root.enabled ? #e6e6e8 : #6c7078;
+            color: (root.reference || root.enabled) ? #e6e6e8 : #6c7078;
             font-size: 12px;
             vertical-alignment: center;
             horizontal-stretch: 1;
@@ -83,7 +84,7 @@ component MenuRow inherits Rectangle {
         }
         if root.shortcut != "" : Text {
             text: root.shortcut;
-            color: root.enabled ? #8a8d94 : #595c63;
+            color: root.reference ? #9b9da3 : (root.enabled ? #8a8d94 : #595c63);
             font-size: 11px;
             vertical-alignment: center;
         }
@@ -530,7 +531,7 @@ export component MainWindow inherits Window {
 
             HorizontalLayout {
                 padding-left: 10px;
-                padding-right: 8px;
+                padding-right: 10px;
                 spacing: 4px;
 
                 // Subtle Rustpad wordmark
@@ -590,11 +591,11 @@ export component MainWindow inherits Window {
                                 background: #202124;
                             }
 
-                            // 2px Rust top edge on active tab
+                            // 2px Rust top edge inset cleanly within rounded tab corners
                             if !root.settings_open && tab.active : Rectangle {
-                                x: 2px;
+                                x: 6px;
                                 y: 0px;
-                                width: parent.width - 4px;
+                                width: parent.width - 12px;
                                 height: 2px;
                                 border-radius: 1px;
                                 background: #d97757;
@@ -724,12 +725,17 @@ export component MainWindow inherits Window {
                         }
                     }
 
-                    Text {
-                        text: "⚙";
-                        color: root.settings_open ? #e48a6c : (gear_ta.has-hover ? #f0f0f2 : #9b9da3);
-                        font-size: 14px;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
+                    Path {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        width: 16px;
+                        height: 16px;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        fill: transparent;
+                        stroke: root.settings_open ? #e48a6c : (gear_ta.has-hover ? #f0f0f2 : #9b9da3);
+                        stroke-width: 1.7px;
+                        commands: "M 10.39 2.64 L 13.61 2.64 L 13.84 5.35 L 15.40 6.00 L 17.48 4.24 L 19.76 6.52 L 18.00 8.60 L 18.65 10.16 L 21.36 10.39 L 21.36 13.61 L 18.65 13.84 L 18.00 15.40 L 19.76 17.48 L 17.48 19.76 L 15.40 18.00 L 13.84 18.65 L 13.61 21.36 L 10.39 21.36 L 10.16 18.65 L 8.60 18.00 L 6.52 19.76 L 4.24 17.48 L 6.00 15.40 L 5.35 13.84 L 2.64 13.61 L 2.64 10.39 L 5.35 10.16 L 6.00 8.60 L 4.24 6.52 L 6.52 4.24 L 8.60 6.00 L 10.16 5.35 Z M 12 8.90 C 13.71 8.90 15.10 10.29 15.10 12 C 15.10 13.71 13.71 15.10 12 15.10 C 10.29 15.10 8.90 13.71 8.90 12 C 8.90 10.29 10.29 8.90 12 8.90 Z";
                     }
                 }
             }
@@ -1164,12 +1170,17 @@ export component MainWindow inherits Window {
                                             editor_focus.focus();
                                         }
                                     }
-                                    Text {
-                                        text: "←";
-                                        color: back_ta.has-hover ? #f0f0f2 : #c9cbd0;
-                                        font-size: 17px;
-                                        horizontal-alignment: center;
-                                        vertical-alignment: center;
+                                    Path {
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                        width: 16px;
+                                        height: 16px;
+                                        viewbox-width: 24;
+                                        viewbox-height: 24;
+                                        fill: transparent;
+                                        stroke: back_ta.has-hover ? #f0f0f2 : #c9cbd0;
+                                        stroke-width: 2px;
+                                        commands: "M 19 12 L 5 12 M 11 6 L 5 12 L 11 18";
                                     }
                                 }
 
@@ -1846,12 +1857,16 @@ export component MainWindow inherits Window {
         x: 8px;
         y: 72px;
         width: 230px;
+        height: file_menu_layout.preferred-height;
         background: #27282c;
         border-width: 1px;
-        border-color: #32343a;
+        border-color: #3a3d45;
         border-radius: 6px;
+        drop-shadow-blur: 14px;
+        drop-shadow-offset-y: 4px;
+        drop-shadow-color: #00000070;
 
-        VerticalLayout {
+        file_menu_layout := VerticalLayout {
             padding: 4px;
             spacing: 1px;
             MenuRow { label: "New Tab"; shortcut: "Ctrl+N"; clicked => { root.active_menu = ""; root.new_tab(); editor_focus.focus(); } }
@@ -1873,12 +1888,16 @@ export component MainWindow inherits Window {
         x: 240px;
         y: 128px;
         width: 260px;
+        height: recent_menu_layout.preferred-height;
         background: #27282c;
         border-width: 1px;
-        border-color: #32343a;
+        border-color: #3a3d45;
         border-radius: 6px;
+        drop-shadow-blur: 14px;
+        drop-shadow-offset-y: 4px;
+        drop-shadow-color: #00000070;
 
-        VerticalLayout {
+        recent_menu_layout := VerticalLayout {
             padding: 4px;
             spacing: 1px;
             if root.recent_files.length == 0 : Rectangle {
@@ -1917,12 +1936,16 @@ export component MainWindow inherits Window {
         x: 50px;
         y: 72px;
         width: 236px;
+        height: edit_menu_layout.preferred-height;
         background: #27282c;
         border-width: 1px;
-        border-color: #32343a;
+        border-color: #3a3d45;
         border-radius: 6px;
+        drop-shadow-blur: 14px;
+        drop-shadow-offset-y: 4px;
+        drop-shadow-color: #00000070;
 
-        VerticalLayout {
+        edit_menu_layout := VerticalLayout {
             padding: 4px;
             spacing: 1px;
             MenuRow { label: "Undo"; shortcut: "Ctrl+Z"; clicked => { root.active_menu = ""; root.undo_edit(); editor_focus.focus(); } }
@@ -1951,12 +1974,16 @@ export component MainWindow inherits Window {
         x: 92px;
         y: 72px;
         width: 248px;
+        height: view_menu_layout.preferred-height;
         background: #27282c;
         border-width: 1px;
-        border-color: #32343a;
+        border-color: #3a3d45;
         border-radius: 6px;
+        drop-shadow-blur: 14px;
+        drop-shadow-offset-y: 4px;
+        drop-shadow-color: #00000070;
 
-        VerticalLayout {
+        view_menu_layout := VerticalLayout {
             padding: 4px;
             spacing: 1px;
             MenuRow { label: "Zoom In"; shortcut: "Ctrl++"; clicked => { root.active_menu = ""; root.change_zoom(10); editor_focus.focus(); } }
@@ -1981,12 +2008,16 @@ export component MainWindow inherits Window {
         x: root.tab_menu_x;
         y: root.tab_menu_y;
         width: 184px;
+        height: tab_menu_layout.preferred-height;
         background: #27282c;
         border-width: 1px;
-        border-color: #32343a;
+        border-color: #3a3d45;
         border-radius: 6px;
+        drop-shadow-blur: 14px;
+        drop-shadow-offset-y: 4px;
+        drop-shadow-color: #00000070;
 
-        VerticalLayout {
+        tab_menu_layout := VerticalLayout {
             padding: 4px;
             spacing: 1px;
             MenuRow { label: "Close"; shortcut: "Ctrl+W"; clicked => { root.tab_menu_open = false; root.close_tab(root.tab_menu_index); } }
@@ -2001,14 +2032,18 @@ export component MainWindow inherits Window {
     // ─── Status Bar Popovers ─────────────────────────────────────────────────
     if root.active_popover == "zoom" : Rectangle {
         x: root.width - 360px;
-        y: root.height - 266px;
+        y: root.height - 32px - self.height;
         width: 112px;
+        height: zoom_pop_layout.preferred-height;
         background: #27282c;
         border-width: 1px;
-        border-color: #32343a;
+        border-color: #3a3d45;
         border-radius: 6px;
+        drop-shadow-blur: 14px;
+        drop-shadow-offset-y: -2px;
+        drop-shadow-color: #00000070;
 
-        VerticalLayout {
+        zoom_pop_layout := VerticalLayout {
             padding: 4px;
             spacing: 1px;
             for pct in [75, 90, 100, 110, 125, 150, 175, 200] : MenuRow {
@@ -2021,14 +2056,18 @@ export component MainWindow inherits Window {
 
     if root.active_popover == "eol" : Rectangle {
         x: root.width - 320px;
-        y: root.height - 128px;
+        y: root.height - 32px - self.height;
         width: 156px;
+        height: eol_pop_layout.preferred-height;
         background: #27282c;
         border-width: 1px;
-        border-color: #32343a;
+        border-color: #3a3d45;
         border-radius: 6px;
+        drop-shadow-blur: 14px;
+        drop-shadow-offset-y: -2px;
+        drop-shadow-color: #00000070;
 
-        VerticalLayout {
+        eol_pop_layout := VerticalLayout {
             padding: 4px;
             spacing: 1px;
             MenuRow { label: "CRLF"; shortcut: "Windows"; checked: root.line_ending_label == "CRLF"; clicked => { root.active_popover = ""; root.set_line_ending("CRLF"); editor_focus.focus(); } }
@@ -2039,14 +2078,18 @@ export component MainWindow inherits Window {
 
     if root.active_popover == "encoding" : Rectangle {
         x: root.width - 270px;
-        y: root.height - 156px;
+        y: root.height - 32px - self.height;
         width: 196px;
+        height: enc_pop_layout.preferred-height;
         background: #27282c;
         border-width: 1px;
-        border-color: #32343a;
+        border-color: #3a3d45;
         border-radius: 6px;
+        drop-shadow-blur: 14px;
+        drop-shadow-offset-y: -2px;
+        drop-shadow-color: #00000070;
 
-        VerticalLayout {
+        enc_pop_layout := VerticalLayout {
             padding: 4px;
             spacing: 1px;
             MenuRow { label: "UTF-8"; checked: root.encoding_label == "UTF-8"; clicked => { root.active_popover = ""; root.set_encoding("utf-8"); editor_focus.focus(); } }
@@ -2058,13 +2101,16 @@ export component MainWindow inherits Window {
 
     if root.active_popover == "lang" : Rectangle {
         x: root.width - 232px;
-        y: root.height - 344px;
+        y: root.height - 32px - self.height;
         width: 224px;
         height: 308px;
         background: #27282c;
         border-width: 1px;
-        border-color: #32343a;
+        border-color: #3a3d45;
         border-radius: 6px;
+        drop-shadow-blur: 14px;
+        drop-shadow-offset-y: -2px;
+        drop-shadow-color: #00000070;
         clip: true;
 
         VerticalLayout {
@@ -2103,12 +2149,16 @@ export component MainWindow inherits Window {
         x: root.width - 420px;
         y: 84px;
         width: 404px;
+        height: find_card_layout.preferred-height;
         background: #202124;
         border-width: 1px;
-        border-color: #32343a;
+        border-color: #3a3d45;
         border-radius: 8px;
+        drop-shadow-blur: 16px;
+        drop-shadow-offset-y: 4px;
+        drop-shadow-color: #00000075;
 
-        VerticalLayout {
+        find_card_layout := VerticalLayout {
             padding: 12px;
             spacing: 8px;
 
@@ -2170,14 +2220,18 @@ export component MainWindow inherits Window {
             x: (parent.width - self.width) / 2;
             y: 120px;
             width: 340px;
+            height: goto_card_layout.preferred-height;
             background: #202124;
             border-width: 1px;
-            border-color: #32343a;
+            border-color: #3a3d45;
             border-radius: 8px;
+            drop-shadow-blur: 18px;
+            drop-shadow-offset-y: 6px;
+            drop-shadow-color: #00000080;
 
             TouchArea { width: 100%; height: 100%; }
 
-            VerticalLayout {
+            goto_card_layout := VerticalLayout {
                 padding: 16px;
                 spacing: 12px;
                 Text { text: "Go To Line"; color: #f0f0f2; font-size: 14px; font-weight: 600; }
@@ -2209,12 +2263,16 @@ export component MainWindow inherits Window {
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
             width: min(420px, parent.width - 36px);
+            height: confirm_card_layout.preferred-height;
             background: #202124;
             border-width: 1px;
-            border-color: #32343a;
+            border-color: #3a3d45;
             border-radius: 8px;
+            drop-shadow-blur: 18px;
+            drop-shadow-offset-y: 6px;
+            drop-shadow-color: #00000080;
 
-            VerticalLayout {
+            confirm_card_layout := VerticalLayout {
                 padding: 20px;
                 spacing: 14px;
                 Text {
@@ -2256,8 +2314,11 @@ export component MainWindow inherits Window {
             height: min(430px, parent.height - 48px);
             background: #202124;
             border-width: 1px;
-            border-color: #32343a;
+            border-color: #3a3d45;
             border-radius: 8px;
+            drop-shadow-blur: 18px;
+            drop-shadow-offset-y: 6px;
+            drop-shadow-color: #00000080;
 
             TouchArea { width: 100%; height: 100%; }
 
@@ -2273,24 +2334,24 @@ export component MainWindow inherits Window {
                 ScrollView {
                     vertical-stretch: 1;
                     VerticalLayout {
-                        spacing: 6px;
+                        spacing: 2px;
                         alignment: start;
-                        MenuRow { label: "New Tab"; shortcut: "Ctrl+N"; enabled: false; }
-                        MenuRow { label: "Open File"; shortcut: "Ctrl+O"; enabled: false; }
-                        MenuRow { label: "Save / Save As"; shortcut: "Ctrl+S / Ctrl+Shift+S"; enabled: false; }
-                        MenuRow { label: "Save All"; shortcut: "Ctrl+Alt+S"; enabled: false; }
-                        MenuRow { label: "Close Tab"; shortcut: "Ctrl+W"; enabled: false; }
-                        MenuRow { label: "Next / Previous Tab"; shortcut: "Ctrl+Tab / Ctrl+Shift+Tab"; enabled: false; }
-                        MenuRow { label: "Undo / Redo"; shortcut: "Ctrl+Z / Ctrl+Y"; enabled: false; }
-                        MenuRow { label: "Find / Replace"; shortcut: "Ctrl+F / Ctrl+H"; enabled: false; }
-                        MenuRow { label: "Find Next / Previous"; shortcut: "F3 / Shift+F3"; enabled: false; }
-                        MenuRow { label: "Go To Line"; shortcut: "Ctrl+G"; enabled: false; }
-                        MenuRow { label: "Time / Date"; shortcut: "F5"; enabled: false; }
-                        MenuRow { label: "Match Bracket"; shortcut: "Ctrl+}"; enabled: false; }
-                        MenuRow { label: "Unicode Hex Toggle"; shortcut: "Alt+X"; enabled: false; }
-                        MenuRow { label: "Toggle Word Wrap"; shortcut: "Alt+Z"; enabled: false; }
-                        MenuRow { label: "Zoom In / Out / Reset"; shortcut: "Ctrl++ / Ctrl+- / Ctrl+0"; enabled: false; }
-                        MenuRow { label: "Settings"; shortcut: "Ctrl+,"; enabled: false; }
+                        MenuRow { label: "New Tab"; shortcut: "Ctrl+N"; reference: true; }
+                        MenuRow { label: "Open File"; shortcut: "Ctrl+O"; reference: true; }
+                        MenuRow { label: "Save / Save As"; shortcut: "Ctrl+S / Ctrl+Shift+S"; reference: true; }
+                        MenuRow { label: "Save All"; shortcut: "Ctrl+Alt+S"; reference: true; }
+                        MenuRow { label: "Close Tab"; shortcut: "Ctrl+W"; reference: true; }
+                        MenuRow { label: "Next / Previous Tab"; shortcut: "Ctrl+Tab / Ctrl+Shift+Tab"; reference: true; }
+                        MenuRow { label: "Undo / Redo"; shortcut: "Ctrl+Z / Ctrl+Y"; reference: true; }
+                        MenuRow { label: "Find / Replace"; shortcut: "Ctrl+F / Ctrl+H"; reference: true; }
+                        MenuRow { label: "Find Next / Previous"; shortcut: "F3 / Shift+F3"; reference: true; }
+                        MenuRow { label: "Go To Line"; shortcut: "Ctrl+G"; reference: true; }
+                        MenuRow { label: "Time / Date"; shortcut: "F5"; reference: true; }
+                        MenuRow { label: "Match Bracket"; shortcut: "Ctrl+}"; reference: true; }
+                        MenuRow { label: "Unicode Hex Toggle"; shortcut: "Alt+X"; reference: true; }
+                        MenuRow { label: "Toggle Word Wrap"; shortcut: "Alt+Z"; reference: true; }
+                        MenuRow { label: "Zoom In / Out / Reset"; shortcut: "Ctrl++ / Ctrl+- / Ctrl+0"; reference: true; }
+                        MenuRow { label: "Settings"; shortcut: "Ctrl+,"; reference: true; }
                     }
                 }
             }
@@ -2307,6 +2368,9 @@ export component MainWindow inherits Window {
         background: root.toast_error ? #382022 : #222824;
         border-width: 1px;
         border-color: root.toast_error ? #964b4b : #3d5c46;
+        drop-shadow-blur: 12px;
+        drop-shadow-offset-y: 3px;
+        drop-shadow-color: #00000066;
 
         HorizontalLayout {
             padding-left: 12px;

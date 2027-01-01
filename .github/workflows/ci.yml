@@ -1,0 +1,174 @@
+name: CI (Tests, Build & Windows Smoke Check)
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  metadata-and-web-preview:
+    name: Metadata, Security & Web Preview Checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify license, version alignment, installer ASCII & offline dependencies
+        run: |
+          node -e '
+            const fs = require("fs");
+            const fail = (msg) => { console.error("FAIL:", msg); process.exit(1); };
+
+            if (!fs.existsSync("LICENSE")) fail("Missing root LICENSE file");
+            const lic = fs.readFileSync("LICENSE", "utf8");
+            if (!lic.includes("Apache License") || !lic.includes("Version 2.0")) fail("LICENSE is not Apache 2.0");
+
+            const cargo = fs.readFileSync("rustpad/Cargo.toml", "utf8");
+            const verMatch = cargo.match(/^version\s*=\s*"([^"]+)"/m);
+            if (!verMatch) fail("Missing version in rustpad/Cargo.toml");
+            const version = verMatch[1];
+            const [maj, min, pat] = version.split(".").map(Number);
+
+            // Confirm no HTTP, telemetry, or AI crates leaked into the primary desktop binary
+            for (const banned of ["reqwest", "ureq", "hyper", "curl", "openai", "genai", "anthropic", "sentry", "telemetry", "posthog"]) {
+              if (new RegExp(`^\\s*${banned}\\s*=`, "mi").test(cargo)) fail(`Disallowed online/AI crate in rustpad/Cargo.toml: ${banned}`);
+            }
+
+            // Confirm version alignment across build.rs, NSIS installer, and package.json
+            const buildRs = fs.readFileSync("rustpad/build.rs", "utf8");
+            const hexVer = `0x${String(maj).padStart(4, "0")}_${String(min).padStart(4, "0")}_${String(pat).padStart(4, "0")}_0000`;
+            if (!buildRs.includes(hexVer)) fail(`rustpad/build.rs missing expected version constant ${hexVer}`);
+
+            const nsi = fs.readFileSync("rustpad/installer/rustpad.nsi", "utf8");
+            if (!nsi.includes(`!define VERSION "${version}"`)) fail(`rustpad.nsi VERSION != ${version}`);
+            for (const req of ["MUI_PAGE_COMPONENTS", "SecStartMenu", "SecDesktop", "SecIntegration", "_?="]) {
+              if (!nsi.includes(req)) fail(`rustpad.nsi missing required token: ${req}`);
+            }
+            const nonAsciiUi = nsi
+              .split("\n")
+              .map((l, i) => [i + 1, l.trim()])
+              .filter(([, l]) => l && !l.startsWith(";") && /[^\x00-\x7F]/.test(l));
+            if (nonAsciiUi.length) fail(`rustpad.nsi has non-ASCII non-comment lines: ${nonAsciiUi.map(x => x[0]).join(",")}`);
+
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            if (pkg.version !== version) fail(`package.json version ${pkg.version} != ${version}`);
+
+            const indexHtml = fs.readFileSync("index.html", "utf8");
+            if (!indexHtml.includes(`"softwareVersion": "${version}"`)) fail(`index.html softwareVersion != ${version}`);
+
+            console.log(`PASS: All metadata, LICENSE, version (${version}), NSIS ASCII, and offline-crate checks passed.`);
+          '
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install web preview dependencies
+        run: npm install
+
+      - name: Run shared core unit tests
+        run: npm run test:core
+
+      - name: Typecheck web preview
+        run: npm run lint
+
+      - name: Build web preview bundle
+        run: npm run build
+
+  windows-native-ci:
+    name: Pure-Rust Windows Build, Tests & Smoke Check
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve desktop version
+        id: meta
+        shell: pwsh
+        run: |
+          $cargoToml = Get-Content "rustpad/Cargo.toml" -Raw
+          if ($cargoToml -match '(?m)^version\s*=\s*"([^"]+)"') {
+            "version=$($Matches[1])" >> $env:GITHUB_OUTPUT
+          } else {
+            throw "Could not parse version from rustpad/Cargo.toml"
+          }
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Setup NSIS compiler
+        uses: nsis-dev/setup-nsis@v1
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rustpad
+
+      - name: Run Rust unit tests
+        run: cargo test --manifest-path rustpad/Cargo.toml
+
+      - name: Build Windows x64 release executable
+        run: cargo build --release --manifest-path rustpad/Cargo.toml --target x86_64-pc-windows-msvc
+
+      - name: Windows binary & NSIS installer smoke tests
+        shell: pwsh
+        run: |
+          $version = "${{ steps.meta.outputs.version }}"
+          $exe = "rustpad/target/x86_64-pc-windows-msvc/release/rustpad.exe"
+          if (-not (Test-Path $exe)) { throw "Missing release executable: $exe" }
+          $exeItem = Get-Item $exe
+          if ($exeItem.Length -lt 100KB) { throw "Unexpectedly small executable: $($exeItem.Length) bytes" }
+
+          # Verify PE MZ header and x64 COFF machine type (0x8664)
+          $bytes = [IO.File]::ReadAllBytes($exeItem.FullName)
+          if ($bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw "Invalid PE MZ header in rustpad.exe" }
+          $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
+          $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
+          if ($machine -ne 0x8664) { throw "Expected x64 PE machine 0x8664, got 0x$($machine.ToString('X4'))" }
+
+          # Verify embedded Windows FileVersion matches Cargo.toml
+          $fileVersion = $exeItem.VersionInfo.FileVersion
+          Write-Host "rustpad.exe size: $([Math]::Round($exeItem.Length / 1MB, 2)) MB | FileVersion: $fileVersion"
+          if ($fileVersion -notlike "$version*") {
+            throw "Embedded FileVersion '$fileVersion' does not match expected '$version'"
+          }
+
+          # Verify clean NSIS installer compilation (UTF-8 input charset)
+          $outDir = Join-Path $env:RUNNER_TEMP "rustpad-ci-smoke"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          $setupOut = Join-Path $outDir "Rustpad_${version}_x64-setup.exe"
+          makensis.exe /V3 /INPUTCHARSET UTF8 "/DVERSION=$version" "/DEXEPATH=$($exeItem.FullName)" "/DOUTFILE=$setupOut" "rustpad/installer/rustpad.nsi"
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $setupOut)) {
+            throw "NSIS installer build failed (exit $LASTEXITCODE)"
+          }
+          $setupBytes = [IO.File]::ReadAllBytes($setupOut)
+          if ($setupBytes[0] -ne 0x4D -or $setupBytes[1] -ne 0x5A) { throw "Invalid PE MZ header in setup installer" }
+          Write-Host "NSIS setup built cleanly: $([Math]::Round($setupBytes.Length / 1MB, 2)) MB"
+
+          # Launch smoke test: confirm executable boots and stays alive (no immediate startup crash)
+          $proc = Start-Process -FilePath $exeItem.FullName -PassThru
+          try {
+            Start-Sleep -Seconds 3
+            if ($proc.HasExited) {
+              throw "rustpad.exe exited prematurely on startup with code $($proc.ExitCode)"
+            }
+            Write-Host "PASS: rustpad.exe stayed healthy for 3s startup smoke check (PID $($proc.Id))."
+          } finally {
+            if (-not $proc.HasExited) {
+              Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+            }
+          }
