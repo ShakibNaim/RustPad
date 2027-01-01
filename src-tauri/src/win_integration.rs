@@ -179,7 +179,7 @@ fn all_extension_names() -> Vec<String> {
 mod win_impl {
     use super::*;
     use std::process::Command;
-    use winreg::enums::{HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, RegType};
+    use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, RegType};
     use winreg::{RegKey, RegValue};
 
     const LEDGER_KEY: &str = "Software\\Rustpad\\Ledger";
@@ -201,9 +201,43 @@ mod win_impl {
 
     fn notify_shell() {
         const SHCNE_ASSOCCHANGED: i32 = 0x0800_0000;
+        const SHCNF_FLUSH: u32 = 0x1000;
         unsafe {
-            SHChangeNotify(SHCNE_ASSOCCHANGED, 0, std::ptr::null(), std::ptr::null());
+            SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_FLUSH, std::ptr::null(), std::ptr::null());
         }
+    }
+
+    /// Returns true if `.txt` currently resolves to a live, non-stub ProgID.
+    /// On Windows 11 systems where built-in Notepad was uninstalled, `.txt` is
+    /// often empty or left pointing at removed `txtfile`/`txtfilelegacy` stubs,
+    /// which causes Explorer to hide `New -> Text Document`.
+    fn txt_has_live_progid(hkcu: &RegKey) -> bool {
+        let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
+        let progid = hkcu
+            .open_subkey_with_flags(TXT_KEY, KEY_READ)
+            .and_then(|k| k.get_value::<String, _>(""))
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .or_else(|| {
+                hklm.open_subkey_with_flags(TXT_KEY, KEY_READ)
+                    .and_then(|k| k.get_value::<String, _>(""))
+                    .ok()
+                    .filter(|s| !s.trim().is_empty())
+            });
+
+        let Some(progid) = progid else {
+            return false;
+        };
+        let lower = progid.to_ascii_lowercase();
+        if lower == "txtfile" || lower == "txtfilelegacy" {
+            return false;
+        }
+        if lower == "rustpad.txt" {
+            return true;
+        }
+        let class_key = format!("Software\\Classes\\{progid}");
+        hkcu.open_subkey_with_flags(&class_key, KEY_READ).is_ok()
+            || hklm.open_subkey_with_flags(&class_key, KEY_READ).is_ok()
     }
 
     fn current_exe_str() -> Result<String, String> {
@@ -371,7 +405,8 @@ mod win_impl {
         let new_text_doc_registered = hkcu
             .open_subkey_with_flags(TXT_SHELLNEW_KEY, KEY_READ)
             .and_then(|k| k.get_value::<String, _>("NullFile"))
-            .is_ok();
+            .is_ok()
+            && txt_has_live_progid(&hkcu);
 
         WindowsIntegrationStatusDto {
             supported: true,
@@ -498,6 +533,13 @@ mod win_impl {
                 set_str_tracked(
                     &hkcu,
                     &mut entries,
+                    &progid_key,
+                    "FriendlyTypeName",
+                    spec.label,
+                )?;
+                set_str_tracked(
+                    &hkcu,
+                    &mut entries,
                     &format!("{progid_key}\\DefaultIcon"),
                     "",
                     &icon_ref,
@@ -547,17 +589,28 @@ mod win_impl {
                 &open_cmd,
             )?;
 
-            // 6. New -> Text Document (without modifying default ProgID)
+            // 6. New -> Text Document (restores Explorer entry when Notepad is uninstalled
+            //    without overriding any live editor ProgID or UserChoice default)
             set_str_tracked(&hkcu, &mut entries, TXT_KEY, "Content Type", "text/plain")?;
             set_str_tracked(&hkcu, &mut entries, TXT_KEY, "PerceivedType", "text")?;
+            if !txt_has_live_progid(&hkcu) {
+                set_str_tracked(&hkcu, &mut entries, TXT_KEY, "", "Rustpad.txt")?;
+            }
             set_str_tracked(&hkcu, &mut entries, TXT_SHELLNEW_KEY, "NullFile", "")?;
-            set_str_tracked(
-                &hkcu,
-                &mut entries,
-                TXT_SHELLNEW_KEY,
-                "ItemName",
-                "Text Document",
-            )?;
+            // Clean up any plain-string ItemName written by early v0.2.0 builds; Windows 11
+            // expects ItemName to be an indirect `@dll,-id` resource and otherwise uses the
+            // ProgID's FriendlyTypeName / (Default) label ("Text Document").
+            if let Ok(shellnew_k) =
+                hkcu.open_subkey_with_flags(TXT_SHELLNEW_KEY, KEY_READ | KEY_WRITE)
+            {
+                if shellnew_k
+                    .get_value::<String, _>("ItemName")
+                    .map(|v| v.eq_ignore_ascii_case("Text Document"))
+                    .unwrap_or(false)
+                {
+                    let _ = shellnew_k.delete_value("ItemName");
+                }
+            }
             Ok(())
         })();
 
