@@ -49,7 +49,7 @@ export interface TabCursor {
 export interface TabDocument {
   id: string;
   title: string;
-  /** Canonical path on desktop (Tauri) or display path/handle key in preview */
+  /** Display path or browser File System Access handle key */
   filePath?: string;
   /** Monotonic counter incremented on every edit or save to prevent stale recovery overwrites */
   docGeneration: number;

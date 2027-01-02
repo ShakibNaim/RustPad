@@ -9,14 +9,10 @@ import type {
   StartupBehavior,
 } from '../../types.ts';
 
-import type { PlatformBridge } from '../../platform/bridge.ts';
 import { WindowsIntegrationSection } from './WindowsIntegrationSection.tsx';
 
 interface SettingsViewProps {
   settings: EditorSettings;
-  runtime: 'tauri' | 'web-preview';
-  bridge: PlatformBridge;
-  onNotify: (kind: 'info' | 'warn' | 'error', title: string, detail?: string) => void;
   onUpdate: (patch: Partial<EditorSettings>) => void;
   onResetSettings: () => void;
   onClearSession: () => void;
@@ -97,9 +93,6 @@ const SELECT_CLS =
 
 export function SettingsView({
   settings,
-  runtime,
-  bridge,
-  onNotify,
   onUpdate,
   onResetSettings,
   onClearSession,
@@ -130,7 +123,7 @@ export function SettingsView({
             </div>
           </div>
           <span className="text-[11px] text-[#8e9198]">
-            {runtime === 'tauri' ? 'Desktop Adapter' : 'Web Demo (may differ from native app)'}
+            Web Demo (may differ from native app)
           </span>
         </div>
 
@@ -406,8 +399,8 @@ export function SettingsView({
           />
         </Section>
 
-        {/* Windows 11 desktop integration & diagnostics */}
-        <WindowsIntegrationSection bridge={bridge} onNotify={onNotify} />
+        {/* Windows 11 desktop integration notice */}
+        <WindowsIntegrationSection />
 
         {/* Verification & reset */}
         <Section title="Data & Safety Verification">

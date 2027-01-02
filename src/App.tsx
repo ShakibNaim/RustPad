@@ -631,9 +631,6 @@ export default function App() {
       };
       bodyBuffersRef.current.set(tab.id, decoded.text);
       void bridge.saveDocBody(tab.id, decoded.text).catch(() => {});
-      if (tab.filePath) {
-        void bridge.watchFile(tab.id, tab.filePath);
-      }
       setTabs((prev) => [...prev, tab]);
       setActiveTabId(tab.id);
       setSettingsOpen(false);
@@ -658,38 +655,6 @@ export default function App() {
       openDecodedBytesAsTab(file);
     }
   }, [bridge, openDecodedBytesAsTab, pushToast]);
-
-  // Drain cold-start and secondary single-instance launch files in exact order
-  useEffect(() => {
-    if (!hydrated || bridge.runtime !== 'tauri') return;
-    let cancelled = false;
-    const drainQueue = () => {
-      void bridge.takeLaunchPayload().then((payload) => {
-        if (cancelled) return;
-        for (const err of payload.errors) {
-          const shortName = err.path.split(/[\\/]/).pop() || err.path;
-          pushToast('warn', `Could not open ${shortName}`, err.message);
-        }
-        for (const file of payload.files) {
-          const targetKey = file.filePath?.toLowerCase();
-          const existing = targetKey
-            ? tabsRef.current.find((t) => t.filePath?.toLowerCase() === targetKey)
-            : undefined;
-          if (existing) {
-            handleSelectTab(existing.id);
-          } else {
-            openDecodedBytesAsTab(file);
-          }
-        }
-      });
-    };
-    drainQueue();
-    const unlisten = bridge.onLaunchQueueUpdated(drainQueue);
-    return () => {
-      cancelled = true;
-      unlisten();
-    };
-  }, [bridge, handleSelectTab, hydrated, openDecodedBytesAsTab, pushToast]);
 
   const handleOpenRecent = useCallback(
     async (entry: RecentFileEntry) => {
@@ -778,9 +743,7 @@ export default function App() {
         `Saved ${saved.title}`,
         saved.method === 'download'
           ? 'Downloaded copy (sandbox preview)'
-          : saved.method === 'tauri_atomic'
-            ? 'Atomic write verified'
-            : 'Saved directly to disk'
+          : 'Saved directly to disk'
       );
       return true;
     },
@@ -845,7 +808,6 @@ export default function App() {
       bodyBuffersRef.current.delete(tabId);
       void bridge.deleteDocBody(tabId).catch(() => {});
       void bridge.deleteRecoverySnapshot(`snap-${tabId}`).catch(() => {});
-      void bridge.unwatchFile(tabId).catch(() => {});
 
       setTabs((prev) => {
         const idx = prev.findIndex((t) => t.id === tabId);
@@ -927,7 +889,6 @@ export default function App() {
     });
     for (const t of tabsRef.current) {
       void bridge.deleteDocBody(t.id).catch(() => {});
-      void bridge.unwatchFile(t.id).catch(() => {});
     }
     bodyBuffersRef.current.clear();
     bodyBuffersRef.current.set(fresh.id, '');
@@ -1518,11 +1479,6 @@ export default function App() {
         {settingsOpen ? (
           <SettingsView
             settings={settings}
-            runtime={bridge.runtime}
-            bridge={bridge}
-            onNotify={(kind, title, detail) =>
-              pushToast(kind === 'info' ? 'ok' : kind, title, detail)
-            }
             onUpdate={(patch) => setSettings((s) => ({ ...s, ...patch }))}
             onResetSettings={() => {
               setSettings({ ...DEFAULT_SETTINGS });

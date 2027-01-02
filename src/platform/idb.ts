@@ -129,17 +129,3 @@ export async function idbGetFileHandle(key: string): Promise<unknown> {
     return undefined;
   }
 }
-
-export async function idbDeleteFileHandle(key: string): Promise<void> {
-  try {
-    const db = await openDb();
-    return await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_HANDLES, 'readwrite');
-      tx.objectStore(STORE_HANDLES).delete(key);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-  } catch {
-    // Ignore
-  }
-}

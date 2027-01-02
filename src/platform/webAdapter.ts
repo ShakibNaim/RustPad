@@ -6,17 +6,13 @@ import type {
 } from '../types.ts';
 import type {
   ExternalCheckResult,
-  LaunchPayload,
   PlatformBridge,
   SavePayload,
   SaveSuccess,
-  WindowsIntegrationActionResult,
-  WindowsIntegrationStatus,
 } from './bridge.ts';
 import {
   idbClearAll,
   idbDeleteDocBody,
-  idbDeleteFileHandle,
   idbDeleteSnapshot,
   idbGetDocBody,
   idbGetFileHandle,
@@ -124,63 +120,7 @@ function triggerBlobDownload(bytes: Uint8Array, filename: string): void {
  * and File System Access API when permitted (with clean upload/download fallback).
  */
 export function createWebAdapter(): PlatformBridge {
-  const nonWindowsStatus: WindowsIntegrationStatus = {
-    supported: false,
-    edition: 'non-windows',
-    ownerKind: null,
-    ownerExePath: null,
-    ownedByCurrentExe: false,
-    appRegistered: false,
-    openWithRegistered: false,
-    contextMenuRegistered: false,
-    newTextDocRegistered: false,
-    explorerLaunchReady: false,
-    registeredExtensionsCount: 0,
-    supportedExtensions: [],
-    ledgerInProgress: false,
-    ledgerSchemaValid: true,
-    autoUpdaterEnabled: false,
-    appVersion: '0.2.2',
-  };
-
   return {
-    runtime: 'web-preview',
-
-    async takeLaunchPayload(): Promise<LaunchPayload> {
-      return { files: [], errors: [] };
-    },
-
-    onLaunchQueueUpdated(): () => void {
-      return () => {};
-    },
-
-    async getWindowsIntegrationStatus(): Promise<WindowsIntegrationStatus> {
-      return nonWindowsStatus;
-    },
-
-    async repairWindowsIntegration(): Promise<WindowsIntegrationActionResult> {
-      return {
-        ok: false,
-        message: 'Windows integration is only available in the Windows 11 desktop build.',
-        status: nonWindowsStatus,
-      };
-    },
-
-    async removeWindowsIntegration(): Promise<WindowsIntegrationActionResult> {
-      return {
-        ok: false,
-        message: 'Windows integration is only available in the Windows 11 desktop build.',
-        status: nonWindowsStatus,
-      };
-    },
-
-    async openWindowsDefaultApps(): Promise<{ ok: boolean; message?: string }> {
-      return {
-        ok: false,
-        message: 'Windows Default Apps is only available in the Windows 11 desktop build.',
-      };
-    },
-
     async openFileDialog(): Promise<FileOperationResult<FileOpenResult[]>> {
       const win = window as WindowWithFsa;
       if (typeof win.showOpenFilePicker === 'function') {
@@ -379,14 +319,6 @@ export function createWebAdapter(): PlatformBridge {
         return { changed: true, isDeleted: true };
       }
       return { changed: false };
-    },
-
-    async watchFile(): Promise<void> {
-      // Browser preview checks on window focus instead of native OS watchers
-    },
-
-    async unwatchFile(tabId: string): Promise<void> {
-      await idbDeleteFileHandle(tabId);
     },
 
     async saveDocBody(tabId: string, content: string): Promise<void> {
